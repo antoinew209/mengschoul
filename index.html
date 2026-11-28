@@ -253,6 +253,11 @@ details > summary { cursor: pointer; font-family: var(--display); font-weight: 6
 /* Home « À venir »: her long notes (up to 255 characters) on 2 lines; the agenda page shows them in full. */
 .due.soon .ag b { font-size: 15px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ag .btns .mini { margin-top: 0; }
+/* Rappels (28/11): her lessons to scan, the « Rien de nouveau » button beside « Scanner ». */
+.due.cours li { flex-wrap: wrap; }
+.due.cours .btns { display: flex; gap: 8px; margin-left: auto; }
+#coursw h3 { margin: 14px 0 2px; font-size: 16px; }
+#coursw .bad { color: var(--bad); font-weight: 700; }
 .days { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .days .mini { color: var(--bg); }
 .tile.on { background: var(--accent); color: var(--bg); }
@@ -339,7 +344,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "15/11 16h16";
+const BUILD = "28/11 10h24";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -517,7 +522,7 @@ function home2() {
       ${all.length > shown.length ? `<button class="more" data-moredue="${s.key}">${all.length - shown.length > 1 ? `Voir les ${all.length - shown.length} autres notions` : "Voir l'autre notion"}</button>` : ""}` : ""}
       ${q ? `<button class="sec" data-go="q-${q.id}">Faire le quiz n°${esc(q.num)}</button>` : late ? `<button class="sec" data-go="q-${late.id}">Refaire le quiz n°${esc(late.num)}</button>` : ""}</section>`;
   };
-  app.innerHTML = `${linkCard()}${askCard()}
+  app.innerHTML = `${linkCard()}${askCard()}${coursCard()}${pushCard()}
     ${tests.map(stripOf).join("")}
     ${scansWaiting ? `<p class="small" id="scanwait">${scansWaiting > 1 ? `${scansWaiting} scans en attente` : "1 scan en attente"} d'envoi : ${scansWaiting > 1 ? "ils partiront" : "il partira"} dès que tu auras du réseau.</p>` : ""}
     ${due.length || extra.length ? `<section class="card mission"><div class="dayhead"><h2>${allDone ? "Bravo !" : "Ta prochaine étape"}</h2>${due.length ? `<span class="small" id="dayn">${doneN}/${due.length} faites${dayQ() ? ` · ${dayQ()} questions aujourd'hui` : ""}</span>` : ""}</div>
@@ -536,7 +541,7 @@ function home2() {
     ${devoirs.length ? `<section class="card" data-m="agenda"><h2>Devoirs</h2><ul class="due">${devoirs.map(agRow).join("")}</ul></section>` : ""}
     ${redo.length ? `<section class="card"><h2>Scan à refaire</h2><ul class="due">${redo.map(redoLi).join("")}</ul></section>` : ""}
     <p class="small">Mis à jour le ${esc(DATA.updated)}.</p>`;
-  wire(); wireAgenda(home);
+  wire(); wireAgenda(home); wireRappels(home);
   app.querySelectorAll("[data-moredue]").forEach(b => b.onclick = () => { openDue.add(b.dataset.moredue); home(); });
   app.querySelectorAll("[data-grp]").forEach(b => b.onclick = () => { const k = b.dataset.grp; if (openGrp.has(k)) openGrp.delete(k); else openGrp.add(k); saveGrp(); home(); });
   const md = document.getElementById("moredue");
@@ -577,7 +582,7 @@ function home() {
   // test days only; the rest of the time her traps lead to it.
   const confond = exam ? [FICHE[exam.matiere + "-a-revoir"]].filter(f => f && liveCards(f, f.subject).length) : [];
   const soon = agItems().filter(it => it.type === "devoir" ? !it.done && dayDiff(it.date) >= -14 && dayDiff(it.date) <= 7 : it.type === "controle" ? testDays(it) >= 0 && (testDays(it) <= 7 || testDays(it) === SOMEDAY) : dayDiff(it.date) >= 0 && dayDiff(it.date) <= 7);
-  app.innerHTML = `${linkCard()}${askCard()}
+  app.innerHTML = `${linkCard()}${askCard()}${coursCard()}${pushCard()}
     ${soon.length || edtLine(tomorrow) ? `<section class="card" data-m="agenda"><h2>À venir</h2>
       ${soon.length ? `<ul class="due soon">${soon.map(agRow).join("")}</ul>` : `<p class="empty">Aucun devoir ni contrôle noté pour les 7 prochains jours.</p>`}
       ${edtLine(tomorrow) ? `<p class="small">Demain (${dayName(tomorrow)}) :</p>${edtLine(tomorrow)}` : ""}</section>` : ""}
@@ -613,7 +618,7 @@ function home() {
     ${redo.length ? `<section class="card"><h2>Scan à refaire</h2><ul class="due">${redo.map(redoLi).join("")}</ul></section>` : ""}
     <div class="tiles"><button class="sec" data-go="agenda">Ton agenda</button><button class="sec" data-go="progres">Tes progrès</button></div>
     <p class="small">Mis à jour le ${esc(DATA.updated)}.</p>`;
-  wire(); wireAgenda(home); moreQuizzes(rest);
+  wire(); wireAgenda(home); wireRappels(home); moreQuizzes(rest);
   app.querySelectorAll("[data-moredue]").forEach(b => b.onclick = () => { openDue.add(b.dataset.moredue); home(); });
   app.querySelectorAll("[data-grp]").forEach(b => b.onclick = () => { const k = b.dataset.grp; if (openGrp.has(k)) openGrp.delete(k); else openGrp.add(k); saveGrp(); home(); });
   const md = document.getElementById("moredue");
@@ -1021,6 +1026,88 @@ function wireAgenda(again) {
     again();
   });
 }
+// ---------- Rappels (28/11, the parent: « le portail lui rappelle de scanner les cours qu'elle a eus », et son carnet) ----------
+// DATA.cours (Rappels.gs cours_) = { list: [{ d, m, h, st: "scan"|"rien"|"" }], win, edt, wait }: her lessons from her
+// timetable; one waits on its day (from 45 min after its start) and the next school day, then counts as forgotten.
+// DATA.carnet = { due, last }: her diary, Friday to Sunday. DATA.vapid: the key her phone subscribes to notifications with.
+const luxMin = () => { const [h, m] = new Date().toLocaleString("en-GB", { timeZone: "Europe/Luxembourg", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).split(":"); return +h * 60 + +m; };
+function slotPassed(c) {
+  if (c.d < TODAY) return true;
+  const m = /^(\d{1,2})\s*[h:]\s*(\d{0,2})/.exec(c.h || "");
+  return luxMin() >= (m ? +m[1] * 60 + (+m[2] || 0) + 45 : 12 * 60);
+}
+const coursWaiting = () => DATA.cours && DATA.cours.list ? DATA.cours.list.filter(c => !c.st && c.d >= DATA.cours.win && SUBJ[c.m] && slotPassed(c)) : [];
+const coursDay = d => d === TODAY ? "aujourd'hui" : dayDiff(d) === -1 ? "hier" : dayName(d);
+function coursCard() {
+  if (!DATA.cours) return "";  // the server does not send it yet
+  const edt = !DATA.cours.edt && !DATA.cours.wait && !/^(samedi|dimanche)$/.test(dayName(TODAY));
+  const waiting = coursWaiting(), carnet = DATA.carnet && DATA.carnet.due;
+  if (!edt && !waiting.length && !carnet) return "";
+  return `<section class="card" id="cours" data-m="agenda"><h2>${edt && !waiting.length && !carnet ? "Scanne ton emploi du temps" : "À scanner"}</h2>
+    ${edt ? `<p class="small">Une photo de ton emploi du temps, et je te rappellerai chaque jour de scanner les cours que tu as eus.</p><button class="main" data-go="scan-agenda-edt">Scanner ton emploi du temps</button>` : ""}
+    ${waiting.length ? `<p class="small">Scanne ce que vous avez fait en classe. Rien de nouveau (un contrôle, un film, des exercices déjà scannés) ? Dis-le.</p>
+    <ul class="due cours">${waiting.map(c => `<li data-m="${c.m}"><span class="dot"></span><span class="grow"><b>${esc(SUBJ[c.m].name)}</b> <span class="small">${coursDay(c.d)}</span></span>
+      <span class="btns"><button class="mini" data-go="scan-${c.m}-cours">Scanner</button><button class="mini alt" data-rien="${c.d}|${c.m}">Rien de nouveau</button></span></li>`).join("")}</ul>` : ""}
+    ${carnet ? `<ul class="due cours"><li data-m="agenda"><span class="dot"></span><span class="grow"><b>Ton carnet</b> <span class="small">les pages de la semaine</span></span>
+      <span class="btns"><button class="mini" data-go="scan-agenda-carnet">Scanner</button></span></li></ul>` : ""}</section>`;
+}
+// A lesson she scans is ticked at once on her phone (the server's next copy says the same).
+function coursScanned(key) {
+  const open = DATA.cours && DATA.cours.list ? DATA.cours.list.filter(c => c.m === key && !c.st && c.d <= TODAY) : [];
+  if (open.length) open[open.length - 1].st = "scan";
+}
+// Notifications: only where the phone can receive them (the home-screen app on an iPhone), once she said yes.
+const PUSH = { busy: false, msg: "" };
+const standalone = () => matchMedia("(display-mode: standalone)").matches || !!navigator.standalone;
+const pushOk = () => "PushManager" in window && "Notification" in window && "serviceWorker" in navigator && !!navigator.serviceWorker.controller && !!DATA.vapid;
+const pushOn = () => pushOk() && Notification.permission === "granted" && !!store.get("push-at");
+function pushCard() {
+  if (!pushOk() || Notification.permission === "denied" || pushOn()) return "";
+  return `<section class="card" id="pushc"><h2>Active tes rappels</h2><p class="small">Une notification vers 17h30 les jours d'école : les cours à scanner, et ton carnet le vendredi.</p>
+    <button class="main" id="pushon"${PUSH.busy ? " disabled" : ""}>${PUSH.busy ? "Activation…" : "Activer les rappels"}</button>${PUSH.msg ? `<p class="sent ko">${esc(PUSH.msg)}</p>` : ""}</section>`;
+}
+function pushHint() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const t = pushOn() ? "Rappels activés ✓ : vers 17h30, les jours d'école."
+    : pushOk() && Notification.permission === "denied" ? "Rappels bloqués : pour les recevoir, va dans Réglages › Notifications › Révisions."
+    : ios && !standalone() ? "Pour recevoir tes rappels, ouvre Révisions depuis l'icône de ton écran d'accueil." : "";
+  return t ? `<p class="small" id="pushhint">${t}</p>` : "";
+}
+const b64uBytes = s => { const b = atob(s.replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function subscribePush(quiet) {
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && store.get("push-key") && store.get("push-key") !== DATA.vapid) { await sub.unsubscribe(); sub = null; }  // the server's key changed
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(DATA.vapid) });
+  let id = store.get("push-id");
+  if (!id) { id = "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); store.set("push-id", id); }
+  await caches.open("ms-push").then(c => c.put("sid", new Response(id)));  // the service worker asks for the text with it
+  await run("savePush", id, sub.toJSON(), quiet);
+  store.set("push-key", DATA.vapid); store.set("push-at", Date.now());
+}
+async function enablePush(again) {
+  PUSH.busy = true; PUSH.msg = ""; again();
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") throw new Error(perm === "denied" ? "Refusé. Pour changer d'avis : Réglages › Notifications › Révisions." : "Pas activé : réessaie.");
+    await subscribePush(false);
+  } catch (e) { PUSH.msg = e && /^(Refusé|Pas activé)/.test(e.message || "") ? e.message : "Pas réussi, réessaie (il faut du réseau)."; }
+  PUSH.busy = false;
+  if (!stack.length) again();
+}
+// Once a week, quietly: the phone may have renewed its subscription, the server must have the current one.
+setTimeout(() => { try { if (DATA && pushOk() && Notification.permission === "granted" && store.get("push-at") && Date.now() - +store.get("push-at") > 7 * 864e5) subscribePush(true).catch(() => {}); } catch (e) {} }, 4000);
+function wireRappels(again) {
+  app.querySelectorAll("[data-rien]").forEach(b => b.onclick = () => {
+    const [d, m] = b.dataset.rien.split("|"), c = DATA.cours.list.find(x => x.d === d && x.m === m);
+    if (c) c.st = "rien";
+    store.set("data", JSON.stringify(DATA));
+    queue("markCours", [d, m], "rien-" + d + "-" + m);
+    again();
+  });
+  const on = document.getElementById("pushon");
+  if (on) on.onclick = () => enablePush(again);
+}
 const edtChips = e => `<div class="edt">${e.map(c => `<span data-m="${SUBJ[c.m] ? c.m : "agenda"}">${esc(c.h ? c.h + " " : "")}${esc(c.label)}</span>`).join("")}</div>`;
 function edtLine(iso) {
   const e = DATA.agenda && DATA.agenda.edt && DATA.agenda.edt[dayName(iso)];
@@ -1150,7 +1237,19 @@ function activityCard() {
     <div class="acts"><span></span><span class="h">7 jours</span><span class="h">sem. d'avant</span>
       ${ACT_ROWS.map(([k, label]) => `<span>${label}</span><b data-k="${k}">${cur[k]}</b><span data-p="${k}">${prev[k]}</span>`).join("")}
       <span>Bonnes réponses</span><b data-k="pct">${pctOf(cur)}</b><span data-p="pct">${pctOf(prev)}</span></div>
-    ${waiting ? `<p class="small" id="attente"><b>${waiting} quiz ${waiting > 1 ? "t'attendent" : "t'attend"}</b> dans tes matières.</p>` : ""}</section>`;
+    ${coursWeek(days)}
+    ${waiting ? `<p class="small" id="attente"><b>${waiting} quiz ${waiting > 1 ? "t'attendent" : "t'attend"}</b> dans tes matières.</p>` : ""}${pushHint()}</section>`;
+}
+// Her lessons of these 7 days (Rappels): scanned, « rien de nouveau », forgotten (out of the reminder's window).
+function coursWeek(days) {
+  const C = DATA.cours;
+  if (!C || !C.edt || !C.list) return "";
+  const xs = C.list.filter(c => c.d >= days[0] && SUBJ[c.m] && (c.st || c.d < C.win || slotPassed(c)));
+  if (!xs.length) return "";
+  const n = st => xs.filter(c => c.st === st).length, lost = xs.filter(c => !c.st && c.d < C.win);
+  const short = d => new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "short", timeZone: "UTC" }).replace(".", "") + " " + +d.slice(8);
+  return `<div id="coursw"><h3>Tes cours</h3><p class="small"><b>${n("scan")} scanné${n("scan") > 1 ? "s" : ""} sur ${xs.length}</b>${n("rien") ? ` · ${n("rien")} « rien de nouveau »` : ""}${lost.length ? ` · <span class="bad">${lost.length} oublié${lost.length > 1 ? "s" : ""}</span>` : ""}${xs.length - n("scan") - n("rien") - lost.length ? ` · ${xs.length - n("scan") - n("rien") - lost.length} à scanner` : ""}</p>
+    ${lost.length ? `<p class="small">Oubliés : ${lost.map(c => `${esc(SUBJ[c.m].name)} (${short(c.d)})`).join(", ")}.</p>` : ""}</div>`;
 }
 function progress() {
   setFrame("Tes progrès", null, true);
@@ -1388,7 +1487,7 @@ async function uploadScan(key, kind, pages, onPage) {
   for (let i = 0; i < pages.length; i++) { if (onPage) onPage(i); ids.push(await run("addScanPage", scan, i + 1, pages[i])); }
   return { scan, fin: await run("finishScan", scan, ids) };
 }
-const scanDone = (key, scan, soon) => DATA.scans.unshift({ label: `${(key === "agenda" ? AGENDA : SUBJ[key] || { name: key }).name} · ${scan.kind}, aujourd'hui`, status: "reçu", note: soon ? "En préparation, prêt dans un quart d'heure environ." : "Traité ce soir." });
+const scanDone = (key, scan, soon) => (scan.kind === "Cours" && coursScanned(key), DATA.scans.unshift({ label: `${(key === "agenda" ? AGENDA : SUBJ[key] || { name: key }).name} · ${scan.kind}, aujourd'hui`, status: "reçu", note: soon ? "En préparation, prêt dans un quart d'heure environ." : "Traité ce soir." }));
 let scanFlushing = false;
 // Sent oldest first; a cut connection keeps the scan (it goes again whole, at worst twice).
 async function flushScans() {
@@ -1795,6 +1894,7 @@ function applyOutbox(d) {
     else if (fn === "editTest") { const it = items.find(i => i.id === args[0]); if (it) { it.date = args[1]; if (args[2]) it.details = args[2]; else delete it.details; } }
     else if (fn === "askLearn") { if (d.scans && !d.scans.some(sc => sc.label === learnLabel(args[1], args[2], d))) d.scans.unshift({ label: learnLabel(args[1], args[2], d), demande: true, status: "reçu", note: "En préparation, prêt dans un quart d'heure environ." }); }
     else if (fn === "answerAgenda") { const it = items.find(i => i.id === args[0]); if (it && it.ask) { Object.assign(it, (it.ask.options[args[1]] || {}).set || {}); delete it.ask; } }
+    else if (fn === "markCours") { const c = d.cours && d.cours.list && d.cours.list.find(x => x.d === args[0] && x.m === args[1]); if (c) c.st = "rien"; }
     else if (fn === "saveResult") d.subjects.forEach(s => s.quizzes.forEach(q => { if (q.id === args[0].quiz && !q.score) q.score = sumScore(args[0].scores); }));
   });
   return d;

@@ -2,7 +2,7 @@
 // Page: the stored copy first (opens at once, even in airplane mode), refreshed in the background for next time
 // (network-first failed in airplane mode on iPhone). The API (script.google.com) never goes through this cache:
 // her data and the writes waiting to be sent are kept by the page itself.
-const CACHE = "mengschoul-v5", PAGE = "./";  // bump CACHE to drop the old copy at once
+const CACHE = "mengschoul-v6", PAGE = "./";  // bump CACHE to drop the old copy at once
 // iPhone refuses to show offline a response kept after a redirect: store a clean copy.
 const clean = res => res.redirected
   ? res.clone().blob().then(b => new Response(b, { status: res.status, statusText: res.statusText, headers: res.headers }))
@@ -26,7 +26,7 @@ self.addEventListener("install", e => {
   self.skipWaiting();
 });
 self.addEventListener("activate", e => e.waitUntil(caches.keys()
-  .then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+  .then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== "ms-push").map(k => caches.delete(k))))
   .then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {
   const req = e.request, u = new URL(req.url);
@@ -48,4 +48,24 @@ self.addEventListener("fetch", e => {
   } else if (u.origin === location.origin || u.hostname === "fonts.googleapis.com" || u.hostname === "fonts.gstatic.com") {
     e.respondWith(caches.match(req).then(r => r || fetch(req).then(res => keep(req, res))));
   }
+});
+// Rappels (28/11): her evening reminder. The push carries no text (nothing to decrypt): the text is asked for with her
+// phone's id (kept by the page in the "ms-push" cache). An iPhone requires a notification for every push: without
+// network or answer within 8 s, a general one.
+const EXEC = "https://script.google.com/macros/s/AKfycbyrXvqdwXXtxt1GDKsNZqPEVr4zBOTBlcDsCS2qfgU-6W4TKBAADx403CEBaTuorQcWOg/exec";
+self.addEventListener("push", e => e.waitUntil((async () => {
+  let m = null;
+  try { const d = e.data && e.data.json(); if (d && d.body) m = d; } catch (err) {}
+  if (!m) try {
+    const r = await caches.open("ms-push").then(c => c.match("sid")), sid = r && await r.text();
+    const res = await Promise.race([fetch(EXEC + "?push=" + encodeURIComponent(sid || "")), new Promise((_, no) => setTimeout(no, 8000))]);
+    const d = await res.json();
+    if (d && d.body) m = d;
+  } catch (err) {}
+  m = m || { title: "Tes révisions", body: "Ouvre tes révisions : quelque chose t'attend." };
+  await self.registration.showNotification(m.title || "Tes révisions", { body: m.body, icon: "icon-192.png", badge: "icon-192.png", tag: "rappel" });
+})()));
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(cs => cs.length ? cs[0].focus() : self.clients.openWindow("./")));
 });
