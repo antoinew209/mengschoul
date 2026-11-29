@@ -344,7 +344,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "28/11 10h24";
+const BUILD = "29/11 20h19";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -501,7 +501,7 @@ function home2() {
   const devoirs = agItems().filter(it => it.type === "devoir" && !it.done && dayDiff(it.date) >= -14 && dayDiff(it.date) <= 7);
   const redo = DATA.scans.filter(sc => sc.status === "à refaire");
   const strip = it => { const d = testDays(it), s = SUBJ[it.matiere];
-    return `<button class="strip" data-m="${s ? s.key : "agenda"}" data-go="${it.quiz && QUIZ[it.quiz] ? "q-" + esc(it.quiz) : "agenda"}">
+    return `<button class="strip" data-m="${s ? s.key : "agenda"}" data-go="${testQuiz(it) ? "q-" + esc(testQuiz(it)) : "agenda"}">
       <span class="grow"><b>Contrôle · ${esc(s ? s.name : it.autre || "")} · ${!it.date ? "date à préciser" : d >= 2 && d <= 6 ? dayName(it.date) : dayLabel(it.date)}</b><small>${esc(it.title)}</small></span>
       ${it.date && d >= 2 ? `<span class="cd">dans ${d} jours</span>` : d === 1 ? `<span class="cd">demain</span>` : d === 0 ? `<span class="cd">aujourd'hui</span>` : ""}</button>`; };
   // 29/10 : on the test day she says it is behind her (as in Agenda): its revisions stop leading home at once, not at 16:00.
@@ -827,6 +827,16 @@ const lastDone = s => s.quizzes.filter(q => QUIZ[q.id].score).sort((a, b) => (pa
 // (after « passé », quiz n°16, half listening, came back as « Refais le quiz n°16 »).
 const lateQuiz = s => { if (Date.now() - +(store.get("doneAt-" + s.key) || 0) < WAIT_MS || vacNext(s)) return null; const q = lastDone(s);  // holidays: off its day, a subject waits
   return q && !QUIZ[q.id].questions.some(x => x.audio) && (q.title !== "Révisions avant contrôle" || testAhead(s)) ? q : null; };
+// 29/11 (the parent: « le quiz actuel est le même que le dernier qu'elle a fait »): a test leads to a quiz she has not
+// done yet: its own if still undone, else her newest undone « Révisions avant contrôle » of the subject, else her newest.
+function testQuiz(it) {
+  if (it.quiz && QUIZ[it.quiz] && !QUIZ[it.quiz].score) return it.quiz;
+  const s = SUBJ[it.matiere];
+  if (!s || !s.quizzes) return null;
+  const open = s.quizzes.filter(q => QUIZ[q.id] && !QUIZ[q.id].score).sort((a, b) => (parseInt(b.num, 10) || 0) - (parseInt(a.num, 10) || 0));
+  const q = open.find(q => q.title === "Révisions avant contrôle") || open[0];
+  return q ? q.id : null;
+}
 const nextQuiz = s => s.quizzes.filter(q => !QUIZ[q.id].score && (q.title !== "Révisions avant contrôle" || testAhead(s)))
   .sort((a, b) => (parseInt(b.num, 10) || 0) - (parseInt(a.num, 10) || 0))[0] || null;
 function subjectView(s) {
@@ -990,7 +1000,7 @@ function askCard() {
 }
 function agRow(it) {
   const s = SUBJ[it.matiere], d = dayDiff(it.date), late = d < 0 && !it.done;
-  const prep = it.quiz && QUIZ[it.quiz] && !QUIZ[it.quiz].score;
+  const prep = it.type === "controle" ? testQuiz(it) : it.quiz && QUIZ[it.quiz] && !QUIZ[it.quiz].score ? it.quiz : null;
   const wait = it.type === "controle" && s && !it.quiz && !it.done && (d >= 0 && d <= 3 || !it.date);
   const passed = it.type === "controle" && !it.done && (d <= 0 || !it.date);  // test day: she says it is behind her
   const edit = it.type === "controle" && !it.done;  // its day, or what it covers
@@ -999,7 +1009,7 @@ function agRow(it) {
     ${it.type === "devoir" ? `<button class="chk" data-ag="${esc(it.id)}" aria-pressed="${!!it.done}" aria-label="Fait">✓</button>` : ""}
     <span class="txt"><span class="meta">${it.type === "devoir" ? "" : `<span class="tag">${it.type === "controle" ? "Contrôle" : "Info"}</span>`}<span>${what ? esc(what) + " · " : ""}${dayLabel(it.date)}</span>${it.type === "controle" && !it.done && d >= 2 ? `<span class="cd">dans ${d} jours</span>` : ""}</span>
       <b>${esc(it.title)}</b>${it.details ? `<small>${esc(it.details)}</small>` : ""}${wait ? `<small>Quiz de révision en préparation</small>` : ""}
-      ${prep || passed || edit ? `<span class="btns">${prep && !it.done ? `<button class="mini" data-go="q-${esc(it.quiz)}">Réviser</button>` : ""}${edit ? `<button class="mini alt" data-go="mod-${esc(it.id)}">Modifier</button>` : ""}${passed ? `<button class="mini alt" data-passed="${esc(it.id)}">Contrôle passé ✓</button>` : ""}</span>` : ""}</span></li>`;
+      ${prep || passed || edit ? `<span class="btns">${prep && !it.done ? `<button class="mini" data-go="q-${esc(prep)}">Réviser</button>` : ""}${edit ? `<button class="mini alt" data-go="mod-${esc(it.id)}">Modifier</button>` : ""}${passed ? `<button class="mini alt" data-passed="${esc(it.id)}">Contrôle passé ✓</button>` : ""}</span>` : ""}</span></li>`;
 }
 function wireAgenda(again) {
   // Test behind her: the reminder, the test-only home and its revision quizzes go away.
