@@ -344,7 +344,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "29/11 20h19";
+const BUILD = "01/12 00h36";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -386,7 +386,8 @@ function render() {
   navBar(t);
   if (t === "matieres") return matieresView();
   if (t.startsWith("m-") && SUBJ[t.slice(2)]) return subjectView(SUBJ[t.slice(2)]);
-  if (t.startsWith("q-") && QUIZ[t.slice(2)]) return quizIntro(QUIZ[t.slice(2)]);
+  if (t.startsWith("q-") && QUIZ[t.slice(2)]) return QUIZ[t.slice(2)].light || !fixOf(QUIZ[t.slice(2)].subject) ? quizIntro(QUIZ[t.slice(2)]) : fixView(QUIZ[t.slice(2)].subject, true);
+  if (t.startsWith("fix-") && SUBJ[t.slice(4)]) return fixView(SUBJ[t.slice(4)]);
   if (t.startsWith("f-") && FICHE[t.slice(2)]) return ficheView(FICHE[t.slice(2)]);
   if (t.startsWith("fa-") && FICHE[t.slice(3)]) return ficheView(FICHE[t.slice(3)], true);
   if (t.startsWith("fp-")) return piegeView(t.slice(3));
@@ -479,11 +480,12 @@ function home2() {
   // On a test eve the test subject is alone on home; while its next quiz is being written, the other subjects come
   // back so she always has something to do (nearest test first).
   const examWait = exam && !nextQuiz(SUBJ[exam.matiere]) && !lateQuiz(SUBJ[exam.matiere]);
-  const extra = DATA.subjects.filter(s => (mine(s) || examWait) && !order.includes(s) && nextQuiz(s)).sort((a, b) => urg(a) - urg(b));
+  const extra = DATA.subjects.filter(s => (mine(s) || examWait) && !order.includes(s) && (nextQuiz(s) || fixOf(s))).sort((a, b) => urg(a) - urg(b));
   const doneN = due.filter(d => d.read && d.ok).length;
   // The next step: in the first subject not finished, the first fiche not read yet, else its quiz.
   const stepOf = s => {
-    const all = dueShown(due, s).all, q = nextQuiz(s) || lateQuiz(s);
+    const all = dueShown(due, s).all, q = nextQuiz(s) || lateQuiz(s), fx = fixOf(s);
+    if (fx) return { s, go: "fix-" + s.key, label: `Corrige ${fixN(fx)} du quiz n°${fx.num} · ${s.name}`, sub: "À faire avant ton prochain quiz" };
     if (!all.length) return q ? { s, go: "q-" + q.id, label: `${nextQuiz(s) ? "Fais" : "Refais"} le quiz n°${q.num} · ${s.name}`, sub: `${q.questions.length} questions · environ ${Math.max(5, Math.round(q.questions.length / 2))} minutes` } : null;
     if (all.every(d => d.read && d.ok)) return null;
     const unread = all.find(d => !d.read && !d.trapOnly);
@@ -510,9 +512,9 @@ function home2() {
     : !it.date ? `<div class="stripx">${strip(it)}<button class="mini" data-go="mod-${esc(it.id)}">J'ai la date</button></div>` : strip(it);
   const state = d => d.read && d.ok ? ["ok", "✓", "réussie"] : d.read ? ["half", "◐", "fiche lue"] : ["todo", "○", "à revoir"];
   const card = s => {
-    const { all, shown } = dueShown(due, s), q = nextQuiz(s), late = lateQuiz(s), ok = all.filter(d => d.read && d.ok).length;
+    const { all, shown } = dueShown(due, s), q = nextQuiz(s), late = lateQuiz(s), fx = fixOf(s), ok = all.filter(d => d.read && d.ok).length;
     const open = s === (step && step.s) || ALWAYS.includes(s.key) || openGrp.has(s.key) || order.length + extra.length === 1;
-    const sumQ = q ? "quiz n°" + esc(q.num) : late ? "refais le n°" + esc(late.num) : vacNext(s) ? "quiz " + dayName(vacNext(s)) : "quiz en préparation";
+    const sumQ = fx ? "corrige " + fixN(fx) : q ? "quiz n°" + esc(q.num) : late ? "refais le n°" + esc(late.num) : vacNext(s) ? "quiz " + dayName(vacNext(s)) : "quiz en préparation";
     const head = `<div class="grp-row${open ? " open" : ""}" role="button" tabindex="0" data-grp="${s.key}" aria-expanded="${open}"><h3 class="grp" data-m="${s.key}">${esc(s.name)}</h3>
       <span class="small">${all.length ? `${ok}/${all.length} ✓ · ` : ""}${sumQ}</span><span class="chev" aria-hidden="true">›</span></div>`;
     if (!open) return `<section class="card subj" data-m="${s.key}">${head}</section>`;
@@ -520,7 +522,7 @@ function home2() {
       ${all.length ? `<ul class="due today nl">${shown.map(d => { const [c, ic, t] = state(d); return `<li class="lnk n-${c}" data-m="${d.s.key}" role="button" tabindex="0" data-go="${d.trapOnly ? "fp-" + esc(d.trapOnly.id) : themeGo(d.s, d.theme)}"><span class="st" title="${t}">${ic}</span><span class="grow">${esc(d.theme)}</span></li>
         ${d.traps.map(p => `<li class="lnk sub" data-m="${p.m}" role="button" tabindex="0" data-go="fp-${esc(p.id)}"><span class="grow">↳ ${esc(p.titre)}</span>${pips(p)}</li>`).join("")}`; }).join("")}</ul>
       ${all.length > shown.length ? `<button class="more" data-moredue="${s.key}">${all.length - shown.length > 1 ? `Voir les ${all.length - shown.length} autres notions` : "Voir l'autre notion"}</button>` : ""}` : ""}
-      ${q ? `<button class="sec" data-go="q-${q.id}">Faire le quiz n°${esc(q.num)}</button>` : late ? `<button class="sec" data-go="q-${late.id}">Refaire le quiz n°${esc(late.num)}</button>` : ""}</section>`;
+      ${fx ? `<button class="sec" data-go="fix-${s.key}">Corriger ${fixN(fx)} du quiz n°${esc(fx.num)}</button>` : q ? `<button class="sec" data-go="q-${q.id}">Faire le quiz n°${esc(q.num)}</button>` : late ? `<button class="sec" data-go="q-${late.id}">Refaire le quiz n°${esc(late.num)}</button>` : ""}</section>`;
   };
   app.innerHTML = `${linkCard()}${askCard()}${coursCard()}${pushCard()}
     ${tests.map(stripOf).join("")}
@@ -839,6 +841,24 @@ function testQuiz(it) {
 }
 const nextQuiz = s => s.quizzes.filter(q => !QUIZ[q.id].score && (q.title !== "Révisions avant contrôle" || testAhead(s)))
   .sort((a, b) => (parseInt(b.num, 10) || 0) - (parseInt(a.num, 10) || 0))[0] || null;
+// 1/12 (the parent: « elle doit corriger »): a quiz with mistakes is over only once she has corrected them (second
+// chance). Until then every quiz of that subject opens on « D'abord, corrige tes erreurs », on home too; the mistakes
+// are kept on this phone (her quiz may be replaced meanwhile), and the server notes the correction (markFixed).
+const fixOf = s => { try { const f = JSON.parse(store.get("fix-" + s.key)); return f && f.qs && f.qs.length ? f : null; } catch (e) { return null; } };
+const fixN = f => f.qs.length > 1 ? `tes ${f.qs.length} erreurs` : "ton erreur";
+function fixView(s, gated) {
+  const f = fixOf(s);
+  if (!f) return go("");
+  setFrame("Corrige tes erreurs", s.key, true);
+  count.textContent = ""; fitTitle();
+  app.innerHTML = `<section class="card" id="fixfirst"><p style="margin:0"><b>D'abord, corrige ${fixN(f)} du quiz n°${esc(f.num)}.</b></p>
+    <p class="small">Chaque erreur revient avec une autre phrase, jusqu'à ce que tu trouves.${gated ? " Ensuite, ce quiz s'ouvrira." : " Ensuite, ton prochain quiz s'ouvrira."}</p>
+    <button class="main" id="fixgo">Corriger ${fixN(f)}</button></section>`;
+  document.getElementById("fixgo").onclick = () => {
+    const quiz = QUIZ[f.quiz] || { id: f.quiz, num: f.num, title: f.title, lang: f.lang, subject: s, questions: f.qs };
+    secondChance(quiz, f.qs);
+  };
+}
 function subjectView(s) {
   setFrame(s.name, s.key, true);
   const live = s.fiches.filter(f => liveCards(f, s).length), done = s.fiches.filter(f => !liveCards(f, s).length);
@@ -846,14 +866,14 @@ function subjectView(s) {
   // she did, folded under a small chart of their scores.
   const weak = s.review.filter(r => r.status !== "acquis"), strong = s.review.filter(r => r.status === "acquis");
   const notion = r => `<li class="lnk" role="button" tabindex="0" data-go="${themeGo(s, r.theme)}"><span class="badge ${r.status === "acquis" ? "good" : r.status === "en cours" ? "mid" : "low"}">${esc(r.status)}</span><span class="grow">${esc(r.theme)}</span><span class="chev">›</span></li>`;
-  const todo = nextQuiz(s), late = !todo && lateQuiz(s);
+  const todo = nextQuiz(s), late = !todo && lateQuiz(s), fx = fixOf(s);
   const did = s.quizzes.filter(q => QUIZ[q.id].score), chron = did.slice().sort((a, b) => (parseInt(a.num, 10) || 0) - (parseInt(b.num, 10) || 0)).slice(-12);
   const pc = q => Math.round(QUIZ[q.id].score[0] / QUIZ[q.id].score[1] * 100);
   app.innerHTML = `
     ${s.review.length ? `<section class="card"><h2>Tes notions</h2>
       ${weak.length ? `<ul class="due">${weak.map(notion).join("")}</ul>` : `<p class="empty">Toutes tes notions sont acquises. Bravo !</p>`}
       ${strong.length ? `<button class="more" id="strong">${strong.length > 1 ? `Voir les ${strong.length} notions acquises` : "Voir la notion acquise"}</button>` : ""}</section>` : ""}
-    <section class="list"><h2>Ton quiz à faire</h2>${todo ? quizRow(todo) : late ? `<p class="small">Ton prochain quiz n'est pas encore prêt. En attendant, refais le dernier :</p>${quizRow(late)}`
+    <section class="list"><h2>Ton quiz à faire</h2>${fx ? `<p class="small">D'abord, corrige ${fixN(fx)} du quiz n°${esc(fx.num)}.</p><button class="main" data-go="fix-${s.key}">Corriger ${fixN(fx)}</button>` : todo ? quizRow(todo) : late ? `<p class="small">Ton prochain quiz n'est pas encore prêt. En attendant, refais le dernier :</p>${quizRow(late)}`
       : s.quizzes.length ? `<p class="empty">Ton prochain quiz arrive dans quelques minutes.</p>` : `<p class="empty">Pas encore de quiz. Scanne un cours pour en avoir un.</p>`}</section>
     ${s.fiches.length ? `<section class="list"><h2>Fiches</h2>${live.map(f => ficheRow(f, s)).join("")}${live.length ? "" : `<p class="empty">Toutes tes fiches sont maîtrisées. Bravo !</p>`}
       ${done.length ? `<button class="more" id="donef">Voir ${done.length > 1 ? `les ${done.length} fiches maîtrisées` : "la fiche maîtrisée"}</button>` : ""}</section>` : ""}
@@ -1865,7 +1885,11 @@ function checkGroup(g) {
 }
 function next() { hush(); Z.i++; Z.i < Z.qs.length ? show() : Z.retry ? retryDone() : result(); }
 function retryDone() {
-  const { total } = Z;
+  const { total, quiz } = Z, f = fixOf(quiz.subject);
+  if (f) {  // done: her next quiz opens, and the server notes it (an older server refuses it: dropped, nothing lost)
+    store.set("fix-" + quiz.subject.key, "");
+    queue("markFixed", [f.folder || quiz.subject.folder, String(f.num), f.qs.length], "fix-" + f.quiz + "-" + Date.now());
+  }
   count.textContent = "Terminé"; fitTitle();
   app.innerHTML = `<section class="card"><p class="score">${total}<small> / ${total}</small></p>
     <p style="margin:0"><b>Tout corrigé !</b> Tu as rattrapé ${total > 1 ? `tes ${total} erreurs` : "ton erreur"}. Elles reviendront dans tes prochains quiz pour vérifier que c'est acquis.</p></section>
@@ -1920,7 +1944,7 @@ function flushOutbox() {
     const q = p.fn === "saveResult" && QUIZ && QUIZ[p.args[0].quiz];
     if (q && r.recorded && !q.score) q.score = sumScore(p.args[0].scores);
   }, err => {
-    if (/forbidden/.test(String(err && err.message))) linkBad = true;
+    if (/forbidden/.test(String(err && err.message)) && p.fn !== "markFixed") linkBad = true;  // markFixed: a server not updated yet
     if (offline(err) || linkBad) throw err;  // stop: the rest goes, in order, at the next try
     outbox.done(p);  // refused by the server: it would be refused again
   })), Promise.resolve())
@@ -2005,13 +2029,17 @@ function result() {
       <div id="pgres"></div>
       <p class="sent" id="sent">Enregistrement de ton résultat…</p>
     </section>
-    ${errs.length ? `<button class="main" id="retry">Corriger tes ${errs.length > 1 ? errs.length + " erreurs" : "erreur"}</button>
-    <details class="card"><summary>À revoir (${errs.length})</summary><ol class="errs">${errs.map(e => `<li>${esc(e.q)}<br><s>${esc(e.given)}</s> → <b>${esc(e.right)}</b></li>`).join("")}</ol></details>` : ""}
-    <button class="sec" id="again">Refaire le quiz</button>
+    ${errs.length ? `<button class="main" id="retry">Corriger ${errs.length > 1 ? "tes " + errs.length + " erreurs" : "ton erreur"}</button>
+    <p class="small" id="fixmust">À faire avant ton prochain quiz de ${esc(quiz.subject.name)}.</p>
+    <details class="card"><summary>À revoir (${errs.length})</summary><ol class="errs">${errs.map(e => `<li>${esc(e.q)}<br><s>${esc(e.given)}</s> → <b>${esc(e.right)}</b></li>`).join("")}</ol></details>`
+      : `<button class="sec" id="again">Refaire le quiz</button>`}
     <button class="sec" id="home">Retour à tes révisions</button>`;
   if (errs.length) document.getElementById("retry").onclick = () => secondChance(quiz, errs.map(e => e.src));
-  document.getElementById("again").onclick = () => { Z = { quiz, qs: quiz.questions, i: 0, answers: [] }; show(); };
+  if (!errs.length) document.getElementById("again").onclick = () => { Z = { quiz, qs: quiz.questions, i: 0, answers: [] }; show(); };
   document.getElementById("home").onclick = () => go("");
+  // Her mistakes wait on this phone until she has corrected them (fixOf): no other quiz of the subject before that.
+  if (errs.length) store.set("fix-" + quiz.subject.key, JSON.stringify({ quiz: quiz.id, num: quiz.num, title: quiz.title, lang: quiz.lang,
+    folder: quiz.subject.folder, qs: errs.map(e => e.src.base || e.src) }));
   const payload = { quiz: quiz.id, matiere: quiz.subject.folder, num: quiz.num, scores: Object.fromEntries(per.map(p => [p.t, [p.ok, p.n]])), texte, pieges: hits, sid: Date.now() + "-" + quiz.id };
   outbox.add(payload);
   store.set("doneAt-" + quiz.subject.key, Date.now());
