@@ -279,6 +279,7 @@ button.main:disabled { opacity: .5; cursor: default; }
 .ask .opts { display: flex; flex-wrap: wrap; gap: 6px; }
 .ask .opts .mini.alt, .days .mini.alt { background: transparent; color: var(--fg); border: 2px solid var(--line); }
 .edt span { background: var(--chip); border-left: 4px solid var(--accent); border-radius: 6px; padding: 3px 8px; font-size: 14px; }
+.edt span.test { background: var(--bad); color: var(--bg); border-left-color: var(--bad); font-weight: 700; }
 /* progress */
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .stat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -344,7 +345,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "01/12 00h36";
+const BUILD = "04/12 22h03";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -1138,10 +1139,14 @@ function wireRappels(again) {
   const on = document.getElementById("pushon");
   if (on) on.onclick = () => enablePush(again);
 }
-const edtChips = e => `<div class="edt">${e.map(c => `<span data-m="${SUBJ[c.m] ? c.m : "agenda"}">${esc(c.h ? c.h + " " : "")}${esc(c.label)}</span>`).join("")}</div>`;
+// 4/12 (the parent: « fill rouge s'il y a un test »): a class that day with a test of its subject is filled red.
+const hasTest = (m, iso) => !!iso && agItems().some(it => it.type === "controle" && it.matiere === m && it.date === iso);
+const edtChips = (e, iso) => `<div class="edt">${e.map(c => `<span data-m="${SUBJ[c.m] ? c.m : "agenda"}"${hasTest(c.m, iso) ? ' class="test" title="Contrôle"' : ""}>${esc(c.h ? c.h + " " : "")}${esc(c.label)}</span>`).join("")}</div>`;
+// The date of the next such weekday, today included (the weekly timetable shows the coming week).
+const nextDay = d => { for (let k = 0; k < 7; k++) { const iso = new Date(Date.parse(TODAY + "T12:00:00Z") + k * 864e5).toISOString().slice(0, 10); if (dayName(iso) === d) return iso; } return null; };
 function edtLine(iso) {
   const e = DATA.agenda && DATA.agenda.edt && DATA.agenda.edt[dayName(iso)];
-  return e && e.length ? edtChips(e) : "";
+  return e && e.length ? edtChips(e, iso) : "";
 }
 function agendaView() {
   setFrame("Ton agenda", null, true);
@@ -1150,7 +1155,7 @@ function agendaView() {
   app.innerHTML = `${askCard()}<section class="card" data-m="agenda"><h2>Devoirs et contrôles</h2>
       ${items.length ? `<ul class="due">${items.map(agRow).join("")}</ul>` : `<p class="empty">Rien de noté. Scanne ton carnet pour remplir ton agenda.</p>`}</section>
     ${edt ? `<section class="card"><h2>Ton emploi du temps</h2>${["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"].filter(d => edt[d] && edt[d].length).map(d => `
-      <div class="list"><b>${d[0].toUpperCase() + d.slice(1)}</b>${edtChips(edt[d])}</div>`).join("")}</section>` : ""}
+      <div class="list"><b>${d[0].toUpperCase() + d.slice(1)}</b>${edtChips(edt[d], nextDay(d))}</div>`).join("")}</section>` : ""}
     <button class="main" data-go="ajout">+ Ajouter un contrôle</button>
     <button class="sec" data-go="scan-agenda">Scanner ton carnet ou ton emploi du temps</button>`;
   wire(); wireAgenda(agendaView);
