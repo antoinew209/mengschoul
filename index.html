@@ -345,7 +345,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "05/12 12h51";
+const BUILD = "06/12 20h22";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -857,7 +857,10 @@ function fixView(s, gated) {
     <button class="main" id="fixgo">Corriger ${fixN(f)}</button></section>`;
   document.getElementById("fixgo").onclick = () => {
     const quiz = QUIZ[f.quiz] || { id: f.quiz, num: f.num, title: f.title, lang: f.lang, subject: s, questions: f.qs };
-    secondChance(quiz, f.qs);
+    // 6/12 (the parent: a question fixed on the server came back in her correction): each mistake is taken from the
+    // quiz as it is now when it is still there (same sentence), the copy on this phone otherwise.
+    const cur = QUIZ[f.quiz] ? QUIZ[f.quiz].questions : [];
+    secondChance(quiz, f.qs.map(o => cur.find(x => x.q === o.q) || o));
   };
 }
 function subjectView(s) {
