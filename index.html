@@ -181,6 +181,10 @@ body.hasnav .wrap { flex: 1 0 auto; width: 100%; box-sizing: border-box; padding
 .chip { align-self: flex-start; background: var(--chip); color: var(--muted); font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; }
 .q { font-size: 20px; margin: 0; }
 .q b { color: var(--accent); }
+.pose { align-self: center; font-size: 30px; font-variant-numeric: tabular-nums; letter-spacing: .12em; line-height: 1.3; border-collapse: collapse; margin: 4px 0; }
+.pose td { text-align: right; padding: 0 2px; white-space: pre; }
+.pose .op { padding-right: 14px; color: var(--muted); }
+.pose tr.res td { border-top: 2px solid var(--fg); color: var(--muted); }
 .hint { color: var(--muted); font-size: 16px; margin: -6px 0 0; }
 .audio { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .audio .sec { flex: 1 1 0; width: auto; padding: 11px 8px; }
@@ -345,7 +349,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "06/12 20h22";
+const BUILD = "07/12 19h33";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -839,6 +843,20 @@ function testQuiz(it) {
   const open = s.quizzes.filter(q => QUIZ[q.id] && !QUIZ[q.id].score).sort((a, b) => (parseInt(b.num, 10) || 0) - (parseInt(a.num, 10) || 0));
   const q = open.find(q => q.title === "Révisions avant contrôle") || open[0];
   return q ? q.id : null;
+}
+// 7/12 (the parent: « posée, donc les chiffres l'un au-dessus de l'autre »): « Pose et calcule : 4 305 − 1 678 = ___ »
+// is shown set out as on paper, units under units (decimals: comma under comma), instead of on one line.
+const POSE = /^(Pose et (?:calcule|effectue)|Pose)\s*:\s*([\d   ]*\d(?:[.,]\d+)?)\s*([+−\-·×x*])\s*([\d   ]*\d(?:[.,]\d+)?)\s*=\s*_{3}\s*$/i;
+function poseOp(q) {
+  const m = !q.html && q.type !== "qcm" && POSE.exec(q.q || "");
+  if (!m) return null;
+  const nums = [m[2], m[4]].map(n => n.replace(/[\s  ]/g, "").replace(".", ","));
+  const dec = Math.max(...nums.map(n => (n.split(",")[1] || "").length));
+  // Figure spaces (the width of a digit) pad the decimals so the commas line up.
+  const pad = nums.map(n => { const f = (n.split(",")[1] || "").length; return n + (dec && !f ? " " : "") + " ".repeat(dec - f); });
+  const op = m[3] === "-" ? "−" : /[x×*]/i.test(m[3]) ? "×" : m[3];
+  return { label: m[1] + " :", html: `<table class="pose" aria-label="${esc(q.q.replace(/_{3}/, "?"))}"><tr><td></td><td>${esc(pad[0])}</td></tr>`
+    + `<tr><td class="op">${esc(op)}</td><td>${esc(pad[1])}</td></tr><tr class="res"><td></td><td>?</td></tr></table>` };
 }
 const nextQuiz = s => s.quizzes.filter(q => !QUIZ[q.id].score && (q.title !== "Révisions avant contrôle" || testAhead(s)))
   .sort((a, b) => (parseInt(b.num, 10) || 0) - (parseInt(a.num, 10) || 0))[0] || null;
@@ -1727,6 +1745,7 @@ function show() {
     body = `<input type="text" id="ans" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" ${q.type === "num" ? 'inputmode="decimal"' : ""} placeholder="Ta réponse" aria-label="Ta réponse">
       ${keys.length ? `<div class="keys">${keys.map(c => `<button type="button" data-c="${c}">${c}</button>`).join("")}</div>` : ""}`;
   }
+  const pose = poseOp(q);
   app.innerHTML = `<div class="flag" aria-hidden="true"><div style="width:${(Z.retry ? Z.fixed / Z.total : i / Z.qs.length) * 100}%"></div></div>
     <section class="card">
     <span class="chip">${Z.retry ? "2e chance · " : ""}${esc(q.t)}</span>
@@ -1735,7 +1754,7 @@ function show() {
       <p class="hint" id="nogerman" hidden>Ce navigateur n'a pas de voix allemande : le texte serait lu avec un mauvais accent. Sur ordinateur, ouvre le portail avec Microsoft Edge ou Google Chrome, ou bien fais l'écoute sur ton téléphone.</p>`
       : `<p class="hint">Ton téléphone ne peut pas lire à voix haute : lis le texte.</p><p class="heard">${esc(q.audio)}</p>` : ""}
     ${q.fig ? figSvg(q.fig) : ""}
-    <p class="q">${q.html ? q.q : esc(q.q).replaceAll("___", "<b>___</b>")}</p>
+    ${pose ? `<p class="q">${esc(pose.label)}</p>${pose.html}` : `<p class="q">${q.html ? q.q : esc(q.q).replaceAll("___", "<b>___</b>")}</p>`}
     ${q.h ? `<p class="hint">(${esc(q.h)})</p>` : ""}
     ${body}
     <div id="fb"></div>
