@@ -350,7 +350,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "07/12 22h55";
+const BUILD = "07/12 23h04";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -396,6 +396,7 @@ function render() {
   if (t.startsWith("fix-") && SUBJ[t.slice(4)]) return fixView(SUBJ[t.slice(4)]);
   if (t.startsWith("f-") && FICHE[t.slice(2)]) return ficheView(FICHE[t.slice(2)]);
   if (t.startsWith("fa-") && FICHE[t.slice(3)]) return ficheView(FICHE[t.slice(3)], true);
+  if (t.startsWith("ft-") && FICHE[t.slice(3)]) return ficheView(FICHE[t.slice(3)], true, 0, true);
   if (t.startsWith("fp-")) return piegeView(t.slice(3));
   if (t.startsWith("nt-")) {
     const [key, th] = t.slice(3).split("~"), tc = SUBJ[key] && themeCard(SUBJ[key], decodeURIComponent(th));
@@ -906,15 +907,24 @@ function testThemes(s, it) {
 }
 const ficheThemes = f => [...new Set(f.cards.flatMap(c => [].concat(c.t || [])))];
 const levelOf = (s, t) => (s.review.find(r => r.theme === t) || {}).status;
+// 7/12 (the parent: « tu peux cacher celles hors contrôle »): a fiche opened from « Pour ton contrôle » shows only its
+// cards on the test's notions. A card stays when it names no notion (a recap), one of the test, or only names that
+// are not notions of hers (another spelling, « Cercle inscrit »…): only a card on another of her notions is hidden.
+function testCards(f, s) {
+  const it = nextTest(s), tset = it ? testThemes(s, it) : null;
+  if (!tset || !tset.size) return f.cards;
+  return f.cards.filter(c => { const ts = [].concat(c.t || []);
+    return !ts.length || ts.some(t => tset.has(t)) || !ts.some(t => s.review.some(r => r.theme === t)); });
+}
 // A fiche row naming its weakest notions (« à revoir : Rayon et diamètre »), the ones of `only` when given.
 function ficheRowNotions(f, s, only) {
-  const n = liveCards(f, s).length, all = !n;
+  const n = only ? testCards(f, s).length : liveCards(f, s).length, all = !n;
   const ts = ficheThemes(f).filter(t => (!only || only.has(t)) && levelOf(s, t) && levelOf(s, t) !== "acquis")
     .sort((a, b) => LEVEL_RANK[levelOf(s, a)] - LEVEL_RANK[levelOf(s, b)]);
   const low = ts.filter(t => levelOf(s, t) === "à revoir"), mid = ts.filter(t => levelOf(s, t) === "en cours");
   const what = low.length ? `à revoir : ${low.slice(0, 2).join(", ")}${low.length > 2 ? "…" : ""}` : mid.length ? `en cours : ${mid.slice(0, 2).join(", ")}${mid.length > 2 ? "…" : ""}` : "notions acquises";
   const c = all ? f.cards.length : n;
-  return `<button class="row" data-go="${all ? "fa" : "f"}-${f.id}"><span class="dot${low.length ? " low" : ""}"></span><span class="txt"><span>${esc(f.title)}</span><small>${esc(what)} · ${c} carte${c > 1 ? "s" : ""}</small></span></button>`;
+  return `<button class="row" data-go="${only ? "ft" : all ? "fa" : "f"}-${f.id}"><span class="dot${low.length ? " low" : ""}"></span><span class="txt"><span>${esc(f.title)}</span><small>${esc(what)} · ${c} carte${c > 1 ? "s" : ""}</small></span></button>`;
 }
 function subjectView(s) {
   setFrame(s.name, s.key, true);
@@ -1046,9 +1056,9 @@ function cardHtml(c, k, n) {
   return `<article class="fcard"><div class="fhead">${esc(c.title)}<span>${k}/${n}</span></div><div class="fbody">${body}</div></article>`;
 }
 
-function ficheView(f, all, start) {
+function ficheView(f, all, start, test) {
   setFrame(f.title, f.subject.key, true);
-  const live = liveCards(f, f.subject), cards = all || !live.length ? f.cards : live;
+  const live = liveCards(f, f.subject), tc = test && testCards(f, f.subject), cards = tc && tc.length ? tc : all || !live.length ? f.cards : live;
   app.innerHTML = `<div class="fcards" id="car">${cards.map((c, k) => cardHtml(c, k + 1, cards.length)).join("")}</div>
     <p class="pager" id="pager">Fais glisser pour la fiche suivante · 1 / ${cards.length}</p>`;
   const car = document.getElementById("car"), pager = document.getElementById("pager");
