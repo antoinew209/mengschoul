@@ -87,6 +87,7 @@ h2 { font-family: var(--display); font-weight: 600; font-size: 18px; margin: 0; 
 .badge.mid { background: var(--chip); color: var(--fg); }
 .badge.low { background: var(--bad-bg); color: var(--bad); }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex: none; }
+.dot.low { background: var(--bad); }
 .due { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .due li { display: flex; align-items: center; gap: 10px; }
 .due li .grow { flex: 1; min-width: 0; }
@@ -349,7 +350,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "07/12 22h46";
+const BUILD = "07/12 22h55";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -886,40 +887,81 @@ function fixView(s, gated) {
     secondChance(quiz, f.qs.map(o => cur.find(x => x.q === o.q) || o));
   };
 }
+// 7/12 (the parent: « une catégorie des fiches qu'elle doit maîtriser pour le prochain contrôle, et une catégorie
+// des fiches des notions qu'elle maîtrise le moins » ; the notions and fiches sections « redondantes »): one list of
+// fiches per purpose, each fiche naming the notions it explains and her level on them; notions with no fiche under
+// it; everything else folded.
+const LEVEL_RANK = { "à revoir": 0, "en cours": 1, "acquis": 2 };
+const nextTest = s => agItems().filter(it => it.matiere === s.key && testDays(it) >= 0).sort((a, b) => testDays(a) - testDays(b))[0] || null;
+// The notions of a test: the ones the routine listed on it (`themes`), else the themes of its own quiz and of the
+// run of « Révisions avant contrôle » quizzes just before the newest one (stopping at any other kind of quiz, or at
+// the quiz of a test already behind her: old tests' items leave the agenda after 30 days, so no date can be used).
+function testThemes(s, it) {
+  if (it.themes && it.themes.length) return new Set(it.themes);
+  const old = new Set(agAll().filter(x => x.matiere === s.key && x !== it && x.type === "controle" && testDays(x) < 0).map(x => x.quiz));
+  const qs = s.quizzes.filter(q => /^\d+$/.test(q.num)).sort((a, b) => parseInt(b.num, 10) - parseInt(a.num, 10)), run = [];
+  for (const q of qs) { if (q.title !== "Révisions avant contrôle" || old.has(q.id)) break; run.push(q); }
+  if (it.quiz && QUIZ[it.quiz] && !run.some(q => q.id === it.quiz)) run.push(QUIZ[it.quiz]);
+  return new Set(run.flatMap(q => QUIZ[q.id].questions.map(x => x.t)));
+}
+const ficheThemes = f => [...new Set(f.cards.flatMap(c => [].concat(c.t || [])))];
+const levelOf = (s, t) => (s.review.find(r => r.theme === t) || {}).status;
+// A fiche row naming its weakest notions (« à revoir : Rayon et diamètre »), the ones of `only` when given.
+function ficheRowNotions(f, s, only) {
+  const n = liveCards(f, s).length, all = !n;
+  const ts = ficheThemes(f).filter(t => (!only || only.has(t)) && levelOf(s, t) && levelOf(s, t) !== "acquis")
+    .sort((a, b) => LEVEL_RANK[levelOf(s, a)] - LEVEL_RANK[levelOf(s, b)]);
+  const low = ts.filter(t => levelOf(s, t) === "à revoir"), mid = ts.filter(t => levelOf(s, t) === "en cours");
+  const what = low.length ? `à revoir : ${low.slice(0, 2).join(", ")}${low.length > 2 ? "…" : ""}` : mid.length ? `en cours : ${mid.slice(0, 2).join(", ")}${mid.length > 2 ? "…" : ""}` : "notions acquises";
+  const c = all ? f.cards.length : n;
+  return `<button class="row" data-go="${all ? "fa" : "f"}-${f.id}"><span class="dot${low.length ? " low" : ""}"></span><span class="txt"><span>${esc(f.title)}</span><small>${esc(what)} · ${c} carte${c > 1 ? "s" : ""}</small></span></button>`;
+}
 function subjectView(s) {
   setFrame(s.name, s.key, true);
-  const live = s.fiches.filter(f => liveCards(f, s).length), done = s.fiches.filter(f => !liveCards(f, s).length);
-  // 7/12 (the parent: « ça devient un peu trop grand et difficile de s'y retrouver », 17 notions above her quiz): her
-  // one quiz to do first, then only her 5 weakest notions (the others, acquired ones included, folded), the fiches,
-  // and the quizzes she did, folded under a small chart of their scores.
-  const TOP = 5, rank = { "à revoir": 0, "en cours": 1 };
-  const weak = s.review.filter(r => r.status !== "acquis").slice().sort((a, b) => (rank[a.status] ?? 1) - (rank[b.status] ?? 1));
-  const strong = s.review.filter(r => r.status === "acquis"), rest = weak.slice(TOP).concat(strong);
+  const TOP = 5, TEST_MAX = 6;
+  const rankT = t => LEVEL_RANK[levelOf(s, t)] ?? 1;
   const notion = r => `<li class="lnk" role="button" tabindex="0" data-go="${themeGo(s, r.theme)}"><span class="badge ${r.status === "acquis" ? "good" : r.status === "en cours" ? "mid" : "low"}">${esc(r.status)}</span><span class="grow">${esc(r.theme)}</span><span class="chev">›</span></li>`;
   const todo = nextQuiz(s), late = !todo && lateQuiz(s), fx = fixOf(s);
   const did = s.quizzes.filter(q => QUIZ[q.id].score), chron = did.slice().sort((a, b) => (parseInt(a.num, 10) || 0) - (parseInt(b.num, 10) || 0)).slice(-12);
   const pc = q => Math.round(QUIZ[q.id].score[0] / QUIZ[q.id].score[1] * 100);
   const quizSec = `<section class="list"><h2>Ton quiz à faire</h2>${fx ? `<p class="small">D'abord, corrige ${fixN(fx)} du quiz n°${esc(fx.num)}.</p><button class="main" data-go="fix-${s.key}">Corriger ${fixN(fx)}</button>` : todo ? quizRow(todo) : late ? `<p class="small">Ton prochain quiz n'est pas encore prêt. En attendant, refais le dernier :</p>${quizRow(late)}`
       : s.quizzes.length ? `<p class="empty">Ton prochain quiz arrive dans quelques minutes.</p>` : `<p class="empty">Pas encore de quiz. Scanne un cours pour en avoir un.</p>`}</section>`;
+  // 1. The fiches of her next test, weakest first.
+  const it = nextTest(s), tset = it ? testThemes(s, it) : new Set();
+  const minRank = (f, only) => Math.min(9, ...ficheThemes(f).filter(t => !only || only.has(t)).map(rankT));
+  const testF = it ? s.fiches.filter(f => ficheThemes(f).some(t => tset.has(t))).sort((a, b) => minRank(a, tset) - minRank(b, tset)) : [];
+  const d = it && testDays(it), when = !it ? "" : !it.date ? "ton prochain contrôle" : d === 0 ? "ton contrôle d'aujourd'hui" : d === 1 ? "ton contrôle de demain" : `ton contrôle de ${dayLabel(it.date)}`;
+  // 2. The fiches of her weakest notions (not already above), and the weak notions no fiche explains.
+  const weak = s.review.filter(r => r.status !== "acquis").slice().sort((a, b) => rankT(a.theme) - rankT(b.theme));
+  const weakF = [], noFiche = [];
+  weak.forEach(r => {
+    const fs = s.fiches.filter(f => ficheThemes(f).includes(r.theme));
+    if (!fs.length) { if (!tset.has(r.theme)) noFiche.push(r); return; }
+    fs.forEach(f => { if (!testF.includes(f) && !weakF.includes(f)) weakF.push(f); });
+  });
+  const shownF = new Set(testF.slice(0, TEST_MAX).concat(weakF.slice(0, TOP)));
+  const otherF = s.fiches.filter(f => !shownF.has(f));
   app.innerHTML = `${quizSec}
-    ${s.review.length ? `<section class="card"><h2>${weak.length ? "À travailler en priorité" : "Tes notions"}</h2>
-      ${weak.length ? `<ul class="due">${weak.slice(0, TOP).map(notion).join("")}</ul>` : `<p class="empty">Toutes tes notions sont acquises. Bravo !</p>`}
-      ${rest.length ? `<button class="more" id="strong">${weak.length ? `Voir toutes tes notions (${s.review.length})` : strong.length > 1 ? `Voir les ${strong.length} notions acquises` : "Voir la notion acquise"}</button>` : ""}</section>` : ""}
-    ${s.fiches.length ? `<section class="list"><h2>Fiches</h2>${live.slice(0, TOP).map(f => ficheRow(f, s)).join("")}${live.length ? "" : `<p class="empty">Toutes tes fiches sont maîtrisées. Bravo !</p>`}
-      ${live.length > TOP ? `<button class="more" id="moref">Voir ${live.length - TOP > 1 ? `les ${live.length - TOP} autres fiches` : "l'autre fiche"}</button>` : ""}
-      ${done.length ? `<button class="more" id="donef">Voir ${done.length > 1 ? `les ${done.length} fiches maîtrisées` : "la fiche maîtrisée"}</button>` : ""}</section>` : ""}
+    ${testF.length ? `<section class="list"><h2>Pour ${esc(when)}</h2>${testF.slice(0, TEST_MAX).map(f => ficheRowNotions(f, s, tset)).join("")}
+      ${testF.length > TEST_MAX ? `<button class="more" id="moret">Voir ${testF.length - TEST_MAX > 1 ? `les ${testF.length - TEST_MAX} autres fiches du contrôle` : "l'autre fiche du contrôle"}</button>` : ""}</section>` : ""}
+    ${s.review.length ? `<section class="list"><h2>Ce que tu maîtrises le moins</h2>
+      ${weakF.slice(0, TOP).map(f => ficheRowNotions(f, s)).join("")}
+      ${noFiche.length ? `<ul class="due">${noFiche.slice(0, TOP).map(notion).join("")}</ul>` : ""}
+      ${!weakF.length && !noFiche.length ? `<p class="empty">${weak.length ? "Tes notions à travailler sont toutes dans ton contrôle, juste au-dessus." : "Toutes tes notions sont acquises. Bravo !"}</p>` : ""}</section>` : ""}
+    ${otherF.length || s.review.length ? `<section class="list"><h2>Tout le reste</h2>
+      ${otherF.length ? `<button class="more" id="allf">Voir toutes tes autres fiches (${otherF.length})</button>` : ""}
+      ${s.review.length ? `<button class="more" id="alln">Voir toutes tes notions (${s.review.length})</button>` : ""}</section>` : ""}
     ${did.length ? `<section class="list"><h2>Quiz faits</h2>
       <button class="row" id="didq" aria-expanded="false"><span class="txt"><span>${did.length} quiz faits</span><small>Dernier : ${QUIZ[did[0].id].score.join("/")} · touche pour les voir</small></span>
         <span class="spark" aria-label="Tes derniers scores">${chron.map(q => `<i class="${pc(q) >= 80 ? "ok" : pc(q) < 60 ? "low" : ""}" style="height:${Math.max(pc(q), 6)}%"></i>`).join("")}</span></button>
       <div id="didlist" class="list" hidden>${did.map(quizRow).join("")}</div></section>` : ""}`;
-  const st = document.getElementById("strong");
-  if (st) st.onclick = () => { st.outerHTML = `<ul class="due">${rest.map(notion).join("")}</ul>`; wire(); };
+  const on = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = () => { b.outerHTML = f(); wire(); }; };
+  on("moret", () => testF.slice(TEST_MAX).map(f => ficheRowNotions(f, s, tset)).join(""));
+  on("allf", () => otherF.map(f => ficheRowNotions(f, s)).join(""));
+  const byLevel = s.review.slice().sort((a, b) => rankT(a.theme) - rankT(b.theme));
+  on("alln", () => `<ul class="due">${byLevel.map(notion).join("")}</ul>`);
   const dq = document.getElementById("didq");
   if (dq) dq.onclick = () => { const l = document.getElementById("didlist"); l.hidden = !l.hidden; dq.setAttribute("aria-expanded", !l.hidden); };
-  const mf = document.getElementById("moref");
-  if (mf) mf.onclick = () => { mf.outerHTML = live.slice(TOP).map(f => ficheRow(f, s)).join(""); wire(); };
-  const b = document.getElementById("donef");
-  if (b) b.onclick = () => { b.outerHTML = done.map(f => ficheRow(f, s, true)).join(""); wire(); };
   wire();
 }
 
