@@ -349,7 +349,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "07/12 22h41";
+const BUILD = "07/12 22h46";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -889,29 +889,35 @@ function fixView(s, gated) {
 function subjectView(s) {
   setFrame(s.name, s.key, true);
   const live = s.fiches.filter(f => liveCards(f, s).length), done = s.fiches.filter(f => !liveCards(f, s).length);
-  // Notions first (the ones to work on; acquired ones folded), then her one quiz to do, the fiches, and the quizzes
-  // she did, folded under a small chart of their scores.
-  const weak = s.review.filter(r => r.status !== "acquis"), strong = s.review.filter(r => r.status === "acquis");
+  // 7/12 (the parent: « ça devient un peu trop grand et difficile de s'y retrouver », 17 notions above her quiz): her
+  // one quiz to do first, then only her 5 weakest notions (the others, acquired ones included, folded), the fiches,
+  // and the quizzes she did, folded under a small chart of their scores.
+  const TOP = 5, rank = { "à revoir": 0, "en cours": 1 };
+  const weak = s.review.filter(r => r.status !== "acquis").slice().sort((a, b) => (rank[a.status] ?? 1) - (rank[b.status] ?? 1));
+  const strong = s.review.filter(r => r.status === "acquis"), rest = weak.slice(TOP).concat(strong);
   const notion = r => `<li class="lnk" role="button" tabindex="0" data-go="${themeGo(s, r.theme)}"><span class="badge ${r.status === "acquis" ? "good" : r.status === "en cours" ? "mid" : "low"}">${esc(r.status)}</span><span class="grow">${esc(r.theme)}</span><span class="chev">›</span></li>`;
   const todo = nextQuiz(s), late = !todo && lateQuiz(s), fx = fixOf(s);
   const did = s.quizzes.filter(q => QUIZ[q.id].score), chron = did.slice().sort((a, b) => (parseInt(a.num, 10) || 0) - (parseInt(b.num, 10) || 0)).slice(-12);
   const pc = q => Math.round(QUIZ[q.id].score[0] / QUIZ[q.id].score[1] * 100);
-  app.innerHTML = `
-    ${s.review.length ? `<section class="card"><h2>Tes notions</h2>
-      ${weak.length ? `<ul class="due">${weak.map(notion).join("")}</ul>` : `<p class="empty">Toutes tes notions sont acquises. Bravo !</p>`}
-      ${strong.length ? `<button class="more" id="strong">${strong.length > 1 ? `Voir les ${strong.length} notions acquises` : "Voir la notion acquise"}</button>` : ""}</section>` : ""}
-    <section class="list"><h2>Ton quiz à faire</h2>${fx ? `<p class="small">D'abord, corrige ${fixN(fx)} du quiz n°${esc(fx.num)}.</p><button class="main" data-go="fix-${s.key}">Corriger ${fixN(fx)}</button>` : todo ? quizRow(todo) : late ? `<p class="small">Ton prochain quiz n'est pas encore prêt. En attendant, refais le dernier :</p>${quizRow(late)}`
-      : s.quizzes.length ? `<p class="empty">Ton prochain quiz arrive dans quelques minutes.</p>` : `<p class="empty">Pas encore de quiz. Scanne un cours pour en avoir un.</p>`}</section>
-    ${s.fiches.length ? `<section class="list"><h2>Fiches</h2>${live.map(f => ficheRow(f, s)).join("")}${live.length ? "" : `<p class="empty">Toutes tes fiches sont maîtrisées. Bravo !</p>`}
+  const quizSec = `<section class="list"><h2>Ton quiz à faire</h2>${fx ? `<p class="small">D'abord, corrige ${fixN(fx)} du quiz n°${esc(fx.num)}.</p><button class="main" data-go="fix-${s.key}">Corriger ${fixN(fx)}</button>` : todo ? quizRow(todo) : late ? `<p class="small">Ton prochain quiz n'est pas encore prêt. En attendant, refais le dernier :</p>${quizRow(late)}`
+      : s.quizzes.length ? `<p class="empty">Ton prochain quiz arrive dans quelques minutes.</p>` : `<p class="empty">Pas encore de quiz. Scanne un cours pour en avoir un.</p>`}</section>`;
+  app.innerHTML = `${quizSec}
+    ${s.review.length ? `<section class="card"><h2>${weak.length ? "À travailler en priorité" : "Tes notions"}</h2>
+      ${weak.length ? `<ul class="due">${weak.slice(0, TOP).map(notion).join("")}</ul>` : `<p class="empty">Toutes tes notions sont acquises. Bravo !</p>`}
+      ${rest.length ? `<button class="more" id="strong">${weak.length ? `Voir toutes tes notions (${s.review.length})` : strong.length > 1 ? `Voir les ${strong.length} notions acquises` : "Voir la notion acquise"}</button>` : ""}</section>` : ""}
+    ${s.fiches.length ? `<section class="list"><h2>Fiches</h2>${live.slice(0, TOP).map(f => ficheRow(f, s)).join("")}${live.length ? "" : `<p class="empty">Toutes tes fiches sont maîtrisées. Bravo !</p>`}
+      ${live.length > TOP ? `<button class="more" id="moref">Voir ${live.length - TOP > 1 ? `les ${live.length - TOP} autres fiches` : "l'autre fiche"}</button>` : ""}
       ${done.length ? `<button class="more" id="donef">Voir ${done.length > 1 ? `les ${done.length} fiches maîtrisées` : "la fiche maîtrisée"}</button>` : ""}</section>` : ""}
     ${did.length ? `<section class="list"><h2>Quiz faits</h2>
       <button class="row" id="didq" aria-expanded="false"><span class="txt"><span>${did.length} quiz faits</span><small>Dernier : ${QUIZ[did[0].id].score.join("/")} · touche pour les voir</small></span>
         <span class="spark" aria-label="Tes derniers scores">${chron.map(q => `<i class="${pc(q) >= 80 ? "ok" : pc(q) < 60 ? "low" : ""}" style="height:${Math.max(pc(q), 6)}%"></i>`).join("")}</span></button>
       <div id="didlist" class="list" hidden>${did.map(quizRow).join("")}</div></section>` : ""}`;
   const st = document.getElementById("strong");
-  if (st) st.onclick = () => { st.outerHTML = `<ul class="due">${strong.map(notion).join("")}</ul>`; wire(); };
+  if (st) st.onclick = () => { st.outerHTML = `<ul class="due">${rest.map(notion).join("")}</ul>`; wire(); };
   const dq = document.getElementById("didq");
   if (dq) dq.onclick = () => { const l = document.getElementById("didlist"); l.hidden = !l.hidden; dq.setAttribute("aria-expanded", !l.hidden); };
+  const mf = document.getElementById("moref");
+  if (mf) mf.onclick = () => { mf.outerHTML = live.slice(TOP).map(f => ficheRow(f, s)).join(""); wire(); };
   const b = document.getElementById("donef");
   if (b) b.onclick = () => { b.outerHTML = done.map(f => ficheRow(f, s, true)).join(""); wire(); };
   wire();
