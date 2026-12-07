@@ -349,7 +349,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "07/12 19h33";
+const BUILD = "07/12 22h41";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -706,7 +706,12 @@ function quizRow(q) {
 
 // A card names its notions (`t`: a theme or a list). Once every one is « acquis », the card hides: she revises
 // only what she does not master yet. A fiche with no card left moves under « Voir les fiches maîtrisées ».
+// 7/12 (the parent: « je trouve pas la fiche sur la méthode de tracé des bissectrices »): within 3 days of a test of
+// the subject (not a listening one), nothing hides: « acquis » after 3 good answers is not « ready for the test ».
+const testSoon = s => agItems().some(it => it.matiere === s.key && testDays(it) >= 0 && testDays(it) <= 3
+  && !/écoute|compréhension orale|hören|hörverstehen/i.test((it.title || "") + " " + (it.details || "")));
 function cardDone(c, s) {
+  if (testSoon(s)) return false;
   const ts = [].concat(c.t || []);
   return ts.length > 0 && ts.every(t => (s.review.find(r => r.theme === t) || {}).status === "acquis");
 }
