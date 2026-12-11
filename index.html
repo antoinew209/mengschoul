@@ -364,7 +364,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "11/12 01h48";
+const BUILD = "11/12 10h12";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -485,15 +485,25 @@ const vacOn = () => TODAY >= VAC.from && TODAY <= VAC.to;
 const vacToday = s => vacOn() && VAC.day[TODAY] === s.key;
 const vacNext = s => !vacOn() || !VAC.subj.includes(s.key) || vacToday(s) ? null
   : Object.keys(VAC.day).sort().find(d => d > TODAY && VAC.day[d] === s.key) || (VAC.to > TODAY ? VAC.to : null);
+// 11/12 (the parent: the app is for « des révisions avant un contrôle et pour parfaire après un contrôle », revisions
+// starting « une semaine avant »): home shows only the subjects in revision (a test within 7 days, or undated) or
+// fixing a corrected test (its « Ton contrôle corrigé » series, or mistakes to correct). The others keep their fiches
+// in Matières; no notion list, no trap dots for them.
+const REV_DAYS = 7;
+const SERIES_T = ["Ton contrôle corrigé", "Ta rédaction corrigée"];
+const inRevision = s => agItems().some(it => it.matiere === s.key && testDays(it) >= 0 && (testDays(it) <= REV_DAYS || testDays(it) === SOMEDAY));
+// Tests of the older home logic (every subject on home) switch this off with localStorage « rev-only » = « 0 ».
+const revOnly = () => store.get("rev-only") !== "0";
+const homeSubj = s => !revOnly() || inRevision(s) || !!fixOf(s) || !!(nextQuiz(s) && SERIES_T.includes(nextQuiz(s).title));
 function home2() {
   if (updateReady) { updateReady = false; try { sessionStorage.setItem("upd-at", Date.now()); } catch (e) {} return location.reload(); }
   setFrame("Aujourd'hui", null, false);
   const exam = agItems().find(it => SUBJ[it.matiere] && testDays(it) >= 0 && testDays(it) <= 1);
   const ALWAYS = ["allemand", "francais", "mathematiques"];
-  const mine = s => !exam || s.key === exam.matiere || ALWAYS.includes(s.key);
+  const mine = s => homeSubj(s) && (!exam || s.key === exam.matiere || ALWAYS.includes(s.key));
   const due = todayDue(mine), allDone = due.every(d => d.read && d.ok);
   const more = allDone ? moreDue(mine) : [];
-  const trapsLeft = allDone && !more.length && activePieges().some(p => mine(SUBJ[p.m]));
+  const trapsLeft = false;  // 11/12: no trap dots on home any more
   const urg = s => Math.min(999, ...agItems().filter(it => it.matiere === s.key).map(testDays).filter(d => d >= 0));
   const isExam = s => exam && s.key === exam.matiere;
   const order = [...new Set(due.map(d => d.s))].sort((a, b) => isExam(b) - isExam(a) || vacToday(b) - vacToday(a) || urg(a) - urg(b));
@@ -501,7 +511,7 @@ function home2() {
   // On a test eve the test subject is alone on home; while its next quiz is being written, the other subjects come
   // back so she always has something to do (nearest test first).
   const examWait = exam && !nextQuiz(SUBJ[exam.matiere]) && !lateQuiz(SUBJ[exam.matiere]);
-  const extra = DATA.subjects.filter(s => (mine(s) || examWait) && !order.includes(s) && (nextQuiz(s) || fixOf(s))).sort((a, b) => urg(a) - urg(b));
+  const extra = DATA.subjects.filter(s => homeSubj(s) && (mine(s) || examWait) && !order.includes(s) && (nextQuiz(s) || fixOf(s))).sort((a, b) => urg(a) - urg(b));
   const doneN = due.filter(d => d.read && d.ok).length;
   // The next step: in the first subject not finished, the first fiche not read yet, else its quiz.
   const stepOf = s => {
@@ -541,7 +551,7 @@ function home2() {
     if (!open) return `<section class="card subj" data-m="${s.key}">${head}</section>`;
     return `<section class="card subj" data-m="${s.key}">${head}
       ${all.length ? `<ul class="due today nl">${shown.map(d => { const [c, ic, t] = state(d); return `<li class="lnk n-${c}" data-m="${d.s.key}" role="button" tabindex="0" data-go="${d.trapOnly ? "fp-" + esc(d.trapOnly.id) : themeGo(d.s, d.theme)}"><span class="st" title="${t}">${ic}</span><span class="grow">${esc(d.theme)}</span></li>
-        ${d.traps.map(p => `<li class="lnk sub" data-m="${p.m}" role="button" tabindex="0" data-go="fp-${esc(p.id)}"><span class="grow">↳ ${esc(p.titre)}</span>${pips(p)}</li>`).join("")}`; }).join("")}</ul>
+`; }).join("")}</ul>
       ${all.length > shown.length ? `<button class="more" data-moredue="${s.key}">${all.length - shown.length > 1 ? `Voir les ${all.length - shown.length} autres notions` : "Voir l'autre notion"}</button>` : ""}` : ""}
       ${fx ? `<button class="sec" data-go="fix-${s.key}">Corriger ${fixN(fx)} du quiz n°${esc(fx.num)}</button>` : q ? `<button class="sec" data-go="q-${q.id}">Faire le quiz n°${esc(q.num)}</button>` : late ? `<button class="sec" data-go="q-${late.id}">Refaire le quiz n°${esc(late.num)}</button>` : ""}</section>`;
   };
@@ -559,7 +569,8 @@ function home2() {
       : due.length ? `<p class="sent ok">Tout est révisé pour aujourd'hui ✓</p>${extra.length ? `<p class="small">D'autres quiz t'attendent plus bas, si tu veux.</p>` : ""}`
       : `<p class="small">Rien à revoir aujourd'hui : un quiz t'attend plus bas.</p>`}
       ${due.length ? `<p class="legend"><span>○ à revoir</span><span>◐ fiche lue</span><span class="ok">✓ réussie</span></p>` : ""}</section>`
-      : `<p class="empty">Rien à faire aujourd'hui. Bravo !</p>`}
+      : DATA.subjects.some(homeSubj) ? `<p class="empty">Rien à faire aujourd'hui. Bravo !</p>`
+      : `<p class="empty" id="norev">Aucun contrôle dans les 7 prochains jours : rien à réviser pour l'instant. Tes fiches t'attendent dans Matières. Note tes contrôles dans l'agenda dès que tu les connais.</p>`}
     ${order.map(card).join("")}${extra.map(card).join("")}
     ${devoirs.length ? `<section class="card" data-m="agenda"><h2>Devoirs</h2><ul class="due">${devoirs.map(agRow).join("")}</ul></section>` : ""}
     ${redo.length ? `<section class="card"><h2>Scan à refaire</h2><ul class="due">${redo.map(redoLi).join("")}</ul></section>` : ""}
@@ -722,9 +733,9 @@ function quizRow(q) {
 
 // A card names its notions (`t`: a theme or a list). Once every one is « acquis », the card hides: she revises
 // only what she does not master yet. A fiche with no card left moves under « Voir les fiches maîtrisées ».
-// 7/12 (the parent: « je trouve pas la fiche sur la méthode de tracé des bissectrices »): within 3 days of a test of
-// the subject (not a listening one), nothing hides: « acquis » after 3 good answers is not « ready for the test ».
-const testSoon = s => agItems().some(it => it.matiere === s.key && testDays(it) >= 0 && testDays(it) <= 3
+// 7/12 (the parent: « je trouve pas la fiche sur la méthode de tracé des bissectrices »): within 7 days of a test of
+// the subject (not a listening one; 3 days until 11/12), nothing hides: « acquis » after 3 good answers is not « ready for the test ».
+const testSoon = s => agItems().some(it => it.matiere === s.key && testDays(it) >= 0 && testDays(it) <= REV_DAYS
   && !/écoute|compréhension orale|hören|hörverstehen/i.test((it.title || "") + " " + (it.details || "")));
 function cardDone(c, s) {
   if (testSoon(s)) return false;
@@ -748,9 +759,9 @@ function dayState() {
 const saveDay = st => store.set(dayKey, JSON.stringify(st));
 function todayDue(mine) {
   const st = dayState();
-  // A test within 3 days: every notion of that subject not yet « acquis » joins the list, due date or not.
-  const soonTests = s => agItems().filter(it => it.matiere === s.key && testDays(it) >= 0 && testDays(it) <= 3);
-  // A test within 3 days brings its notions into the day's list; a listening test (« écoute », Hören) only the
+  // A test within 7 days: every notion of that subject not yet « acquis » joins the list, due date or not.
+  const soonTests = s => agItems().filter(it => it.matiere === s.key && testDays(it) >= 0 && testDays(it) <= REV_DAYS);
+  // A test within 7 days brings its notions into the day's list; a listening test (« écoute », Hören) only the
   // listening one, since its quizzes do not ask grammar.
   const LISTEN_RE = /écoute|compréhension orale|hören|hörverstehen/i;
   const listenTest = it => LISTEN_RE.test((it.title || "") + " " + (it.details || ""));
