@@ -175,8 +175,6 @@ body.hasnav .wrap { flex: 1 0 auto; width: 100%; box-sizing: border-box; padding
 .fbody .astuce::before, .fbody .alerte::before { display: block; font-weight: 800; font-size: 14px; margin-bottom: 2px; }
 .fbody .astuce::before { content: "💡 Pour retenir"; color: var(--gold); }
 .fbody .alerte::before { content: "⚠️ Attention, tu te trompes souvent ici"; color: var(--bad); }
-.fcard.weak { border: 2px solid var(--bad); }
-.fcard.weak > .fhead { background: var(--bad); }
 /* Sentence functions, same colours everywhere: [s]sujet[/s] blue, [cod]…[/cod] red, [coi]…[/coi] green. */
 .fn-s, .fn-cod, .fn-coi { font-weight: 700; }
 .fn-s { color: var(--fn-s); } .fn-cod { color: var(--fn-cod); } .fn-coi { color: var(--fn-coi); }
@@ -366,7 +364,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "10/12 22h23";
+const BUILD = "11/12 01h48";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -1095,10 +1093,9 @@ function figSvg(f) {
     out += `<circle cx="${r1(x)}" cy="${r1(y)}" r="2.6" class="pt"/>` + txt(best.q[0], best.q[1] + 5, n, "name"); });
   return `<svg class="fig" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Schéma">${out}</svg>`;
 }
-// A card whose notion is « à revoir » in her results is framed in red with « À revoir » in its head (it goes back to
-// normal once she gets it right in her quizzes); ["tip", …] = a memory trick, ["warn", …] = her usual mistake there.
-function cardHtml(c, k, n, s) {
-  const weak = s && [].concat(c.t || []).some(t => levelOf(s, t) === "à revoir");
+// 11/12 (the parent: « Elle va être complètement perdue »): no red frame on cards any more; her weak points are the
+// bold sentences of the card itself. ["tip", …] = a memory trick; ["warn", …] (old fiches only) still renders.
+function cardHtml(c, k, n) {
   let body = "", ul = null;
   const flush = () => { if (ul) { body += `<ul>${ul}</ul>`; ul = null; } };
   (c.items || []).forEach(it => {
@@ -1112,13 +1109,13 @@ function cardHtml(c, k, n, s) {
     else if (it[0] === "tip" || it[0] === "warn") body += `<p class="${it[0] === "tip" ? "astuce" : "alerte"}">${rich(it[1])}</p>`;
   });
   flush();
-  return `<article class="fcard${weak ? " weak" : ""}"><div class="fhead">${esc(c.title)}<span>${weak ? "À revoir · " : ""}${k}/${n}</span></div><div class="fbody">${body}</div></article>`;
+  return `<article class="fcard"><div class="fhead">${esc(c.title)}<span>${k}/${n}</span></div><div class="fbody">${body}</div></article>`;
 }
 
 function ficheView(f, all, start, test) {
   setFrame(f.title, f.subject.key, true);
   const live = liveCards(f, f.subject), tc = test && testCards(f, f.subject), cards = tc && tc.length ? tc : all || !live.length ? f.cards : live;
-  app.innerHTML = `<div class="fcards" id="car">${cards.map((c, k) => cardHtml(c, k + 1, cards.length, f.subject)).join("")}</div>
+  app.innerHTML = `<div class="fcards" id="car">${cards.map((c, k) => cardHtml(c, k + 1, cards.length)).join("")}</div>
     <p class="pager" id="pager">Fais glisser pour la fiche suivante · 1 / ${cards.length}</p>`;
   const car = document.getElementById("car"), pager = document.getElementById("pager");
   const seen = k => { const c = cards[k]; if (c && c.t) markRead(f.subject.key, [].concat(c.t)); };  // ticks « Fiche » for today
