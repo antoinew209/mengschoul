@@ -276,6 +276,12 @@ details > summary { cursor: pointer; font-family: var(--display); font-weight: 6
 .due.cours li { flex-wrap: wrap; }
 .due.cours .btns { display: flex; gap: 8px; margin-left: auto; }
 #coursw h3 { margin: 14px 0 2px; font-size: 16px; }
+#suivilnk { display: block; width: 100%; margin: 0 0 14px; }
+#journal h3 { margin: 14px 0 6px; font-size: 16px; }
+#journal h3:first-of-type { margin-top: 4px; }
+.jrow { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.jrow small { color: var(--muted); font-size: 13px; }
+.jrow .miss { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--muted); }
 #coursw .bad { color: var(--bad); font-weight: 700; }
 .days { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .days .mini { color: var(--bg); }
@@ -364,7 +370,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "11/12 10h12";
+const BUILD = "12/12 22h19";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -418,6 +424,7 @@ function render() {
   }
   if (t === "scan") return scanSubject();
   if (t === "progres") return progress();
+  if (t === "suivi") return suiviView();
   if (t === "agenda") return agendaView();
   if (t === "ajout") return addTestView();
   if (t.startsWith("mod-")) return editTestView(t.slice(4));
@@ -1428,6 +1435,36 @@ function activityCard() {
     ${coursWeek(days)}
     ${waiting ? `<p class="small" id="attente"><b>${waiting} quiz ${waiting > 1 ? "t'attendent" : "t'attend"}</b> dans tes matières.</p>` : ""}${pushHint()}</section>`;
 }
+// « Suivi parent » (12/12, the parent: « ce soir elle a fait 3 quiz mais je ne sais pas en quoi ni quelles notes »,
+// « depuis l'application », « page suivi parents »): its own page, opened from Progrès. DATA.journal (Code.gs
+// journal_) = [{ d, h, m, num, title, ok, n, redo, miss }], newest first, 35 days; 7 days shown, the rest behind
+// « Voir les jours d'avant ».
+let allJournal = false;
+const suiviLink = () => DATA.journal ? `<button class="more" id="suivilnk" data-go="suivi">Suivi parent : chaque quiz, sa note ›</button>` : "";
+function suiviView() {
+  setFrame("Suivi parent", null, true);
+  const J = DATA.journal || [];
+  const from = dayShift(TODAY, -6), xs = allJournal ? J : J.filter(r => r.d >= from);
+  const more = !allJournal && J.length > xs.length;
+  const nWeek = J.filter(r => r.d >= from && !r.redo).length;
+  const dayName = d => d === TODAY ? "Aujourd'hui" : d === dayShift(TODAY, -1) ? "Hier"
+    : new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  const days = [...new Set(xs.map(r => r.d))];
+  const grade = r => !r.n ? "" : r.ok * 5 >= r.n * 4 ? "good" : r.ok * 2 < r.n ? "low" : "mid";
+  const body = days.map(d => {
+    const rs = xs.filter(r => r.d === d), done = rs.filter(r => !r.redo);
+    const ok = done.reduce((a, r) => a + r.ok, 0), n = done.reduce((a, r) => a + r.n, 0);
+    return `<h3>${esc(dayName(d))}<small> · ${done.length} quiz${n ? ` · ${ok}/${n}` : ""}</small></h3>${rs.map(r => `
+      <div class="jrow" data-m="${esc(r.m)}"><span>${esc((SUBJ[r.m] || { name: r.m }).name)} · ${esc(r.title)}<br><small>${r.num ? `n°${esc(r.num)}` : ""}${r.h ? ` · ${esc(r.h)}` : ""}${r.redo ? " · refait" : ""}</small></span>
+        <b class="badge ${grade(r)}">${r.ok}/${r.n}</b>${r.miss.length ? `<p class="miss">À revoir : ${r.miss.map(esc).join(", ")}</p>` : ""}</div>`).join("")}`;
+  }).join("");
+  app.innerHTML = `<section class="card" id="journal"><h2 class="chart-h">Ses quiz<span>${nWeek} sur 7 jours</span></h2>
+    ${body || `<p class="small">Aucun quiz ces 7 derniers jours.</p>`}
+    ${more ? `<button class="more" id="morej">Voir les jours d'avant</button>` : ""}</section>`;
+  const mj = document.getElementById("morej");
+  if (mj) mj.onclick = () => { allJournal = true; suiviView(); };
+  wire();
+}
 // Her lessons of these 7 days (Rappels): scanned, « rien de nouveau », forgotten (out of the reminder's window).
 function coursWeek(days) {
   const C = DATA.cours;
@@ -1443,14 +1480,14 @@ function progress() {
   setFrame("Tes progrès", null, true);
   const done = DATA.subjects.flatMap(s => s.quizzes.filter(q => q.score).map(q => ({ s, q })));
   const themes = DATA.subjects.flatMap(s => s.review);
-  if (!done.length) { app.innerHTML = `${activityCard()}<p class="empty">Fais ton premier quiz : tes progrès apparaîtront ici.</p>`; return wire(); }
+  if (!done.length) { app.innerHTML = `${activityCard()}${suiviLink()}<p class="empty">Fais ton premier quiz : tes progrès apparaîtront ici.</p>`; return wire(); }
   const ok = done.reduce((a, d) => a + d.q.score[0], 0), n = done.reduce((a, d) => a + d.q.score[1], 0);
   const acquis = themes.filter(r => r.status === "acquis").length;
   const pct = sc => Math.round(sc[0] / sc[1] * 100);
   const bar = r => r.level >= 3 ? "var(--ok)" : r.level >= 1 ? "var(--gold)" : "var(--bad)";
   const tabs = DATA.subjects.filter(s => s.quizzes.some(q => q.score));
   const tab = tabs.find(s => s.key === progTab) || tabs[0];
-  app.innerHTML = `${activityCard()}<div class="stats">
+  app.innerHTML = `${activityCard()}${suiviLink()}<div class="stats">
       <div class="stat"><b>${done.length}</b><span>quiz faits en tout</span></div>
       <div class="stat"><b>${Math.round(ok / n * 100)} %</b><span>de bonnes réponses</span></div>
       <div class="stat"><b>${acquis}/${themes.length}</b><span>notions acquises</span></div>
