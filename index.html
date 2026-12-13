@@ -276,7 +276,13 @@ details > summary { cursor: pointer; font-family: var(--display); font-weight: 6
 .due.cours li { flex-wrap: wrap; }
 .due.cours .btns { display: flex; gap: 8px; margin-left: auto; }
 #coursw h3 { margin: 14px 0 2px; font-size: 16px; }
-#suivilnk { display: block; width: 100%; margin: 0 0 14px; }
+#suivilnk, #methlnk { display: block; width: 100%; margin: 0 0 14px; }
+#methode { padding: 14px 16px; }
+#methode h2 { margin: 12px 0 4px; font-size: 16px; }
+#methode h2:first-child { margin-top: 0; }
+#methode ol { margin: 0; padding-left: 22px; font-size: 15px; line-height: 1.35; }
+#methode li { margin: 2px 0; }
+#methode p { margin: 0; font-size: 15px; line-height: 1.35; }
 #journal h3 { margin: 14px 0 6px; font-size: 16px; }
 #journal h3:first-of-type { margin-top: 4px; }
 .jrow { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 15px; }
@@ -370,7 +376,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "12/12 22h19";
+const BUILD = "13/12 09h33";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -425,6 +431,7 @@ function render() {
   if (t === "scan") return scanSubject();
   if (t === "progres") return progress();
   if (t === "suivi") return suiviView();
+  if (t === "methode") return methodeView();
   if (t === "agenda") return agendaView();
   if (t === "ajout") return addTestView();
   if (t.startsWith("mod-")) return editTestView(t.slice(4));
@@ -581,6 +588,7 @@ function home2() {
     ${order.map(card).join("")}${extra.map(card).join("")}
     ${devoirs.length ? `<section class="card" data-m="agenda"><h2>Devoirs</h2><ul class="due">${devoirs.map(agRow).join("")}</ul></section>` : ""}
     ${redo.length ? `<section class="card"><h2>Scan à refaire</h2><ul class="due">${redo.map(redoLi).join("")}</ul></section>` : ""}
+    <button class="more" id="methlnk" data-go="methode">Ta méthode de révision ›</button>
     <p class="small">Mis à jour le ${esc(DATA.updated)}.</p>`;
   wire(); wireAgenda(home); wireRappels(home);
   app.querySelectorAll("[data-moredue]").forEach(b => b.onclick = () => { openDue.add(b.dataset.moredue); home(); });
@@ -1434,6 +1442,27 @@ function activityCard() {
       <span>Bonnes réponses</span><b data-k="pct">${pctOf(cur)}</b><span data-p="pct">${pctOf(prev)}</span></div>
     ${coursWeek(days)}
     ${waiting ? `<p class="small" id="attente"><b>${waiting} quiz ${waiting > 1 ? "t'attendent" : "t'attend"}</b> dans tes matières.</p>` : ""}${pushHint()}</section>`;
+}
+// « Ta méthode » (13/12, the parent: the method, « intègre aussi les contrôles et devoirs : elle doit les scanner et
+// faire les quiz correspondants », « fais la tenir sur un écran »). Opened from the bottom of the home page.
+function methodeView() {
+  setFrame("Ta méthode", null, true);
+  app.innerHTML = `<section class="card" id="methode">
+    <h2>Un devoir ou un contrôle est annoncé</h2>
+    <p>Scanne ton carnet : il arrive dans ton agenda.</p>
+    <h2>Après chaque cours, le jour même</h2>
+    <ol><li>Scanne ton cours.</li>
+      <li>Lis chaque fiche, puis redis-la sans regarder.</li>
+      <li>Pas compris ? Cherche dans ton cours, sinon demande (« Apprendre »).</li>
+      <li>Fais le quiz, puis corrige tes erreurs.</li>
+      <li>Les jours suivants, refais ce qui est en rouge.</li></ol>
+    <h2>La semaine avant un contrôle</h2>
+    <p>Un quiz « Révisions avant contrôle » par jour, pas tout la veille.</p>
+    <h2>Ta copie corrigée est rendue</h2>
+    <ol><li>Scanne-la (contrôle ou devoir corrigé).</li>
+      <li>Fais le quiz « Ton contrôle corrigé », sur tes erreurs.</li>
+      <li>Corrige tes erreurs, puis refais ce qui est en rouge.</li></ol>
+  </section>`;
 }
 // « Suivi parent » (12/12, the parent: « ce soir elle a fait 3 quiz mais je ne sais pas en quoi ni quelles notes »,
 // « depuis l'application », « page suivi parents »): its own page, opened from Progrès. DATA.journal (Code.gs
