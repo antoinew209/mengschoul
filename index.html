@@ -283,7 +283,8 @@ details > summary { cursor: pointer; font-family: var(--display); font-weight: 6
 #methode ol { margin: 0; padding-left: 22px; font-size: 15px; line-height: 1.35; }
 #methode li { margin: 2px 0; }
 #methode p { margin: 0; font-size: 15px; line-height: 1.35; }
-#methode b { font-weight: 700; background: linear-gradient(transparent 55%, rgba(224, 164, 0, .38) 0); padding: 0 1px; }  /* key words: bold and highlighted (« les mots clés sont pas en gras », 13/12) */
+#methode b { font-weight: 700; color: #a36400; }  /* key words: bold, in amber (« en gras et avec une couleur jaune », « le surlignage est moche », 13/12) */
+@media (prefers-color-scheme: dark) { #methode b { color: var(--gold); } }
 #journal h3 { margin: 14px 0 6px; font-size: 16px; }
 #journal h3:first-of-type { margin-top: 4px; }
 .jrow { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 15px; }
@@ -377,7 +378,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "13/12 12h04";
+const BUILD = "13/12 12h13";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
