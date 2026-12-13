@@ -376,7 +376,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "13/12 09h33";
+const BUILD = "13/12 10h10";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -585,10 +585,10 @@ function home2() {
       ${due.length ? `<p class="legend"><span>○ à revoir</span><span>◐ fiche lue</span><span class="ok">✓ réussie</span></p>` : ""}</section>`
       : DATA.subjects.some(homeSubj) ? `<p class="empty">Rien à faire aujourd'hui. Bravo !</p>`
       : `<p class="empty" id="norev">Aucun contrôle dans les 7 prochains jours : rien à réviser pour l'instant. Tes fiches t'attendent dans Matières. Note tes contrôles dans l'agenda dès que tu les connais.</p>`}
+    <button class="more" id="methlnk" data-go="methode">Ta méthode de révision ›</button>
     ${order.map(card).join("")}${extra.map(card).join("")}
     ${devoirs.length ? `<section class="card" data-m="agenda"><h2>Devoirs</h2><ul class="due">${devoirs.map(agRow).join("")}</ul></section>` : ""}
     ${redo.length ? `<section class="card"><h2>Scan à refaire</h2><ul class="due">${redo.map(redoLi).join("")}</ul></section>` : ""}
-    <button class="more" id="methlnk" data-go="methode">Ta méthode de révision ›</button>
     <p class="small">Mis à jour le ${esc(DATA.updated)}.</p>`;
   wire(); wireAgenda(home); wireRappels(home);
   app.querySelectorAll("[data-moredue]").forEach(b => b.onclick = () => { openDue.add(b.dataset.moredue); home(); });
@@ -1444,24 +1444,25 @@ function activityCard() {
     ${waiting ? `<p class="small" id="attente"><b>${waiting} quiz ${waiting > 1 ? "t'attendent" : "t'attend"}</b> dans tes matières.</p>` : ""}${pushHint()}</section>`;
 }
 // « Ta méthode » (13/12, the parent: the method, « intègre aussi les contrôles et devoirs : elle doit les scanner et
-// faire les quiz correspondants », « fais la tenir sur un écran »). Opened from the bottom of the home page.
+// faire les quiz correspondants », « fais la tenir sur un écran », « remonte le bouton », key words in bold). Opened
+// from the home page, under « Ta prochaine étape ».
 function methodeView() {
   setFrame("Ta méthode", null, true);
   app.innerHTML = `<section class="card" id="methode">
     <h2>Un devoir ou un contrôle est annoncé</h2>
-    <p>Scanne ton carnet : il arrive dans ton agenda.</p>
+    <p><b>Scanne ton carnet</b> : il arrive dans ton <b>agenda</b>.</p>
     <h2>Après chaque cours, le jour même</h2>
-    <ol><li>Scanne ton cours.</li>
-      <li>Lis chaque fiche, puis redis-la sans regarder.</li>
-      <li>Pas compris ? Cherche dans ton cours, sinon demande (« Apprendre »).</li>
-      <li>Fais le quiz, puis corrige tes erreurs.</li>
-      <li>Les jours suivants, refais ce qui est en rouge.</li></ol>
+    <ol><li><b>Scanne ton cours</b>.</li>
+      <li><b>Lis chaque fiche</b>, puis <b>redis-la sans regarder</b>.</li>
+      <li>Pas compris ? Cherche dans <b>ton cours</b>, sinon <b>demande</b> (« Apprendre »).</li>
+      <li><b>Fais le quiz</b>, puis <b>corrige tes erreurs</b>.</li>
+      <li>Les jours suivants, <b>refais ce qui est en rouge</b>.</li></ol>
     <h2>La semaine avant un contrôle</h2>
-    <p>Un quiz « Révisions avant contrôle » par jour, pas tout la veille.</p>
+    <p><b>Un quiz « Révisions avant contrôle » par jour</b>, pas tout la veille.</p>
     <h2>Ta copie corrigée est rendue</h2>
-    <ol><li>Scanne-la (contrôle ou devoir corrigé).</li>
-      <li>Fais le quiz « Ton contrôle corrigé », sur tes erreurs.</li>
-      <li>Corrige tes erreurs, puis refais ce qui est en rouge.</li></ol>
+    <ol><li><b>Scanne-la</b> (contrôle ou devoir corrigé).</li>
+      <li>Fais le quiz <b>« Ton contrôle corrigé »</b>, sur tes erreurs.</li>
+      <li><b>Corrige tes erreurs</b>, puis <b>refais ce qui est en rouge</b>.</li></ol>
   </section>`;
 }
 // « Suivi parent » (12/12, the parent: « ce soir elle a fait 3 quiz mais je ne sais pas en quoi ni quelles notes »,
