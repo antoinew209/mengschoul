@@ -142,6 +142,10 @@ body.hasnav .wrap { flex: 1 0 auto; width: 100%; box-sizing: border-box; padding
 .subj { gap: 6px; }
 .subj .grp-row { border-top: 0; padding-top: 0; }
 #vacances .nl li { padding: 4px 0; }
+#skip .nl li { padding: 6px 0; gap: 10px; }
+#skip .nl li .grow small { display: block; font-size: 13px; color: var(--muted); }
+#skip .mini.sk { background: transparent; color: var(--accent); border: 2px solid var(--accent); min-width: 112px; }
+#skip .mini.sk.on { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
 #vacances .nl li .grow small { display: block; font-size: 13px; color: var(--muted); }
 #vacances .nl li.n-ok .grow { text-decoration: none; }
 #vacances .nl li.n-ok .grow .nm { text-decoration: line-through; }
@@ -384,7 +388,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "16/12 14h36";
+const BUILD = "16/12 21h44";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -429,6 +433,7 @@ function render() {
   if (t.startsWith("q-") && QUIZ[t.slice(2)]) return QUIZ[t.slice(2)].light || !fixOf(QUIZ[t.slice(2)].subject) ? quizIntro(QUIZ[t.slice(2)]) : fixView(QUIZ[t.slice(2)].subject, true);
   if (t.startsWith("fix-") && SUBJ[t.slice(4)]) return fixView(SUBJ[t.slice(4)]);
   if (t.startsWith("vf-") && SUBJ[t.slice(3)]) return vacFiches(SUBJ[t.slice(3)]);
+  if (t.startsWith("sk-") && SUBJ[t.slice(3)]) return skipView(SUBJ[t.slice(3)]);
   if (t.startsWith("f-") && FICHE[t.slice(2)]) return ficheView(FICHE[t.slice(2)]);
   if (t.startsWith("fa-") && FICHE[t.slice(3)]) return ficheView(FICHE[t.slice(3)], true);
   if (t.startsWith("ft-") && FICHE[t.slice(3)]) return ficheView(FICHE[t.slice(3)], true, 0, true);
@@ -525,16 +530,46 @@ const vacDid = (d, k) => (DATA.journal || []).some(j => j.d === d && j.m === k &
 // button: the subject's fiches on the notions of its quiz to do, weakest first, then the others folded.
 function vacFiches(s) {
   setFrame(s.name, s.key, true);
-  const q = nextQuiz(s), qt = new Set(q ? (q.questions || []).map(x => x.t) : []);
+  const q = nextQuiz(s), qt = new Set(q ? (q.questions || []).map(x => x.t).filter(t => !skipped(s, t)) : []);
   const rank = f => Math.min(9, ...ficheThemes(f).filter(t => !qt.size || qt.has(t)).map(t => LEVEL_RANK[levelOf(s, t)] ?? 1));
   const mine = s.fiches.filter(f => !qt.size || ficheThemes(f).some(t => qt.has(t))).sort((a, b) => rank(a) - rank(b));
   const other = s.fiches.filter(f => !mine.includes(f));
   app.innerHTML = `<section class="list"><h2>${q ? `Pour ton quiz n°${esc(q.num)}` : "Tes fiches"}</h2>
       <p class="small">Relis-les avant de faire ton quiz.</p>${mine.map(f => ficheRowNotions(f, s)).join("") || `<p class="empty">Pas de fiche sur ce quiz.</p>`}
       ${q ? `<button class="main" data-go="q-${q.id}">Faire le quiz n°${esc(q.num)}</button>` : ""}</section>
-    ${other.length ? `<section class="list"><h2>Tes autres fiches</h2><button class="more" id="vfo">Voir les ${other.length} autres fiches</button></section>` : ""}`;
+    ${other.length ? `<section class="list"><h2>Tes autres fiches</h2><button class="more" id="vfo">Voir les ${other.length} autres fiches</button></section>` : ""}
+    ${skipLink(s)}`;
   const b = document.getElementById("vfo");
   if (b) b.onclick = () => { b.outerHTML = other.map(f => ficheRowNotions(f, s)).join(""); wire(); };
+  wire();
+}
+// 16/12 (the parent: « elle doit pouvoir dire : tel sujet en telle matière n'a plus besoin d'être révisé pour le
+// prochain contrôle »): « Je la sais » on a notion. The server keeps it (s.skip) until the subject's next test is
+// behind her; meanwhile the notion leaves her fiches to revise, her list of the day, and the routine asks nothing on it.
+const skipped = (s, t) => (s.skip || []).includes(t);
+function skipLink(s) {
+  if (!s.review.length) return "";
+  const n = (s.skip || []).length;
+  return `<section class="list"><h2>Ce que tu sais déjà</h2><button class="row" data-go="sk-${s.key}"><span class="txt"><span>Une notion n'a plus besoin d'être révisée ?</span><small>${n ? `${n} notion${n > 1 ? "s" : ""} mise${n > 1 ? "s" : ""} de côté · touche pour changer` : "Dis-le ici : elle sort de tes quiz et de tes fiches à revoir"}</small></span><span class="chev">›</span></button></section>`;
+}
+function skipView(s) {
+  setFrame(s.name, s.key, true);
+  const it = nextTest(s), tset = it ? testThemes(s, it, true) : new Set();
+  const when = !it ? "ton prochain contrôle" : !it.date ? "ton prochain contrôle" : `ton contrôle de ${dayLabel(it.date)}`;
+  const rank = t => (tset.has(t) ? 0 : 10) + (LEVEL_RANK[levelOf(s, t)] ?? 1);
+  const list = s.review.map(r => r.theme).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  const row = (t, i) => { const on = skipped(s, t), st = levelOf(s, t) || "";
+    return `<li class="${on ? "n-ok" : ""}"><span class="grow"><span class="nm">${esc(t)}</span><small>${esc(st)}${tset.has(t) ? " · dans ton contrôle" : ""}</small></span><button class="mini sk${on ? " on" : ""}" data-sk="${i}" aria-pressed="${on}">${on ? "Je la sais ✓" : "Je la sais"}</button></li>`; };
+  app.innerHTML = `<section class="list" id="skip"><h2>Ce que tu sais déjà</h2>
+    <p class="small">Touche « Je la sais » sur une notion que tu n'as plus besoin de réviser pour ${esc(when)}. Elle sort de tes quiz et de tes fiches à revoir jusqu'à ce contrôle. Touche encore pour la remettre.</p>
+    <ul class="due nl">${list.map(row).join("")}</ul></section>`;
+  app.querySelectorAll("[data-sk]").forEach(b => b.onclick = () => {
+    const t = list[+b.dataset.sk], on = !skipped(s, t);
+    s.skip = (s.skip || []).filter(x => x !== t).concat(on ? [t] : []);
+    store.set("data", JSON.stringify(DATA));
+    queue("skipTheme", [s.key, t, on], "sk-" + s.key + "-" + t);
+    skipView(s);
+  });
   wire();
 }
 function vacCard() {
@@ -840,8 +875,8 @@ function todayDue(mine) {
   const okToday = (s, t) => { const r = s.review.find(x => x.theme === t); return !!(r && (r.best >= .8 || r.today && r.today[1] && r.today[0] / r.today[1] >= .8)); };
   st.byTest = st.byTest || [];
   DATA.subjects.forEach(s => s.review.forEach(r => { const k = tk(s.key, r.theme), byDate = r.next && r.next <= TODAY;
-    if (r.status !== "acquis" && (test(s, r.theme) || byDate) && !st.due.includes(k)) { st.due.push(k); if (!byDate) st.byTest.push(k); } }));
-  const kept = k => { const [m, t] = k.split("|"), s = SUBJ[m]; return !s || st.ok[k] || okToday(s, t) || (t === LISTEN_T ? listenAhead(s) : !st.byTest.includes(k) || test(s, t)); };
+    if (r.status !== "acquis" && !skipped(s, r.theme) && (test(s, r.theme) || byDate) && !st.due.includes(k)) { st.due.push(k); if (!byDate) st.byTest.push(k); } }));
+  const kept = k => { const [m, t] = k.split("|"), s = SUBJ[m]; if (s && skipped(s, t) && !st.ok[k] && !okToday(s, t)) return false; return !s || st.ok[k] || okToday(s, t) || (t === LISTEN_T ? listenAhead(s) : !st.byTest.includes(k) || test(s, t)); };
   st.due = st.due.filter(kept); st.byTest = st.byTest.filter(k => st.due.includes(k));
   saveDay(st);
   // Work done outside the list counts too (28/10, « 0/5 décourageant » after a 17/20 in maths): a notion passed today
@@ -869,7 +904,7 @@ function markRead(m, themes) { const st = dayState(); themes.forEach(t => { st.r
 function moreDue(mine) {
   const st = dayState(), out = [];
   DATA.subjects.filter(mine).forEach(s => out.push(...s.review
-    .filter(r => r.status !== "acquis" && !st.due.includes(tk(s.key, r.theme)) && s.quizzes.some(q => q.questions.some(x => x.t === r.theme)))
+    .filter(r => r.status !== "acquis" && !skipped(s, r.theme) && !st.due.includes(tk(s.key, r.theme)) && s.quizzes.some(q => q.questions.some(x => x.t === r.theme)))
     .sort((a, b) => a.level - b.level || (a.next || "").localeCompare(b.next || "")).slice(0, 3).map(r => tk(s.key, r.theme))));
   return out;
 }
@@ -1025,7 +1060,11 @@ const nextTest = s => agItems().filter(it => it.matiere === s.key && testDays(it
 // The notions of a test: the ones the routine listed on it (`themes`), else the themes of its own quiz and of the
 // run of « Révisions avant contrôle » quizzes just before the newest one (stopping at any other kind of quiz, or at
 // the quiz of a test already behind her: old tests' items leave the agenda after 30 days, so no date can be used).
-function testThemes(s, it) {
+function testThemes(s, it, all) {
+  const ts = testThemes0(s, it);
+  return all ? ts : new Set([...ts].filter(t => !skipped(s, t)));
+}
+function testThemes0(s, it) {
   if (it.themes && it.themes.length) return new Set(it.themes);
   const old = new Set(agAll().filter(x => x.matiere === s.key && x !== it && x.type === "controle" && testDays(x) < 0).map(x => x.quiz));
   const qs = s.quizzes.filter(q => /^\d+$/.test(q.num)).sort((a, b) => parseInt(b.num, 10) - parseInt(a.num, 10)), run = [];
@@ -1047,7 +1086,7 @@ function testCards(f, s) {
 // A fiche row naming its weakest notions (« à revoir : Rayon et diamètre »), the ones of `only` when given.
 function ficheRowNotions(f, s, only) {
   const n = only ? testCards(f, s).length : liveCards(f, s).length, all = !n;
-  const ts = ficheThemes(f).filter(t => (!only || only.has(t)) && levelOf(s, t) && levelOf(s, t) !== "acquis")
+  const ts = ficheThemes(f).filter(t => (!only || only.has(t)) && levelOf(s, t) && levelOf(s, t) !== "acquis" && !skipped(s, t))
     .sort((a, b) => LEVEL_RANK[levelOf(s, a)] - LEVEL_RANK[levelOf(s, b)]);
   const low = ts.filter(t => levelOf(s, t) === "à revoir"), mid = ts.filter(t => levelOf(s, t) === "en cours");
   const what = low.length ? `à revoir : ${low.slice(0, 2).join(", ")}${low.length > 2 ? "…" : ""}` : mid.length ? `en cours : ${mid.slice(0, 2).join(", ")}${mid.length > 2 ? "…" : ""}` : "notions acquises";
@@ -1058,7 +1097,7 @@ function subjectView(s) {
   setFrame(s.name, s.key, true);
   const TOP = 5, TEST_MAX = 6;
   const rankT = t => LEVEL_RANK[levelOf(s, t)] ?? 1;
-  const notion = r => `<li class="lnk" role="button" tabindex="0" data-go="${themeGo(s, r.theme)}"><span class="badge ${r.status === "acquis" ? "good" : r.status === "en cours" ? "mid" : "low"}">${esc(r.status)}</span><span class="grow">${esc(r.theme)}</span><span class="chev">›</span></li>`;
+  const notion = r => `<li class="lnk" role="button" tabindex="0" data-go="${themeGo(s, r.theme)}"><span class="badge ${skipped(s, r.theme) || r.status === "acquis" ? "good" : r.status === "en cours" ? "mid" : "low"}">${esc(skipped(s, r.theme) ? "je la sais" : r.status)}</span><span class="grow">${esc(r.theme)}</span><span class="chev">›</span></li>`;
   const todo = nextQuiz(s), late = !todo && lateQuiz(s), fx = fixOf(s);
   const did = s.quizzes.filter(q => QUIZ[q.id].score), chron = did.slice().sort((a, b) => (parseInt(a.num, 10) || 0) - (parseInt(b.num, 10) || 0)).slice(-12);
   const pc = q => Math.round(QUIZ[q.id].score[0] / QUIZ[q.id].score[1] * 100);
@@ -1070,7 +1109,7 @@ function subjectView(s) {
   const testF = it ? s.fiches.filter(f => ficheThemes(f).some(t => tset.has(t))).sort((a, b) => minRank(a, tset) - minRank(b, tset)) : [];
   const d = it && testDays(it), when = !it ? "" : !it.date ? "ton prochain contrôle" : d === 0 ? "ton contrôle d'aujourd'hui" : d === 1 ? "ton contrôle de demain" : `ton contrôle de ${dayLabel(it.date)}`;
   // 2. The fiches of her weakest notions (not already above), and the weak notions no fiche explains.
-  const weak = s.review.filter(r => r.status !== "acquis").slice().sort((a, b) => rankT(a.theme) - rankT(b.theme));
+  const weak = s.review.filter(r => r.status !== "acquis" && !skipped(s, r.theme)).slice().sort((a, b) => rankT(a.theme) - rankT(b.theme));
   const weakF = [], noFiche = [];
   weak.forEach(r => {
     const fs = s.fiches.filter(f => ficheThemes(f).includes(r.theme));
@@ -1089,6 +1128,7 @@ function subjectView(s) {
     ${otherF.length || s.review.length ? `<section class="list"><h2>Tout le reste</h2>
       ${otherF.length ? `<button class="more" id="allf">Voir toutes tes autres fiches (${otherF.length})</button>` : ""}
       ${s.review.length ? `<button class="more" id="alln">Voir toutes tes notions (${s.review.length})</button>` : ""}</section>` : ""}
+    ${skipLink(s)}
     ${did.length ? `<section class="list"><h2>Quiz faits</h2>
       <button class="row" id="didq" aria-expanded="false"><span class="txt"><span>${did.length} quiz faits</span><small>Dernier : ${QUIZ[did[0].id].score.join("/")} · touche pour les voir</small></span>
         <span class="spark" aria-label="Tes derniers scores">${chron.map(q => `<i class="${pc(q) >= 80 ? "ok" : pc(q) < 60 ? "low" : ""}" style="height:${Math.max(pc(q), 6)}%"></i>`).join("")}</span></button>
@@ -2205,6 +2245,7 @@ function applyOutbox(d) {
     else if (fn === "editTest") { const it = items.find(i => i.id === args[0]); if (it) { it.date = args[1]; if (args[2]) it.details = args[2]; else delete it.details; } }
     else if (fn === "askLearn") { if (d.scans && !d.scans.some(sc => sc.label === learnLabel(args[1], args[2], d))) d.scans.unshift({ label: learnLabel(args[1], args[2], d), demande: true, status: "reçu", note: "En préparation, prêt dans un quart d'heure environ." }); }
     else if (fn === "answerAgenda") { const it = items.find(i => i.id === args[0]); if (it && it.ask) { Object.assign(it, (it.ask.options[args[1]] || {}).set || {}); delete it.ask; } }
+    else if (fn === "skipTheme") { const s = d.subjects.find(x => x.key === args[0]); if (s) s.skip = (s.skip || []).filter(t => t !== args[1]).concat(args[2] ? [args[1]] : []); }
     else if (fn === "markCours") { const c = d.cours && d.cours.list && d.cours.list.find(x => x.d === args[0] && x.m === args[1]); if (c) c.st = "rien"; }
     else if (fn === "saveResult") d.subjects.forEach(s => s.quizzes.forEach(q => { if (q.id === args[0].quiz && !q.score) q.score = sumScore(args[0].scores); }));
   });
