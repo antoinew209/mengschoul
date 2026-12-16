@@ -378,7 +378,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "13/12 12h13";
+const BUILD = "16/12 14h07";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -492,15 +492,39 @@ function matieresView() {
     : `<button class="tile" data-m="${s.key}" data-go="m-${s.key}"><b>${esc(s.name)}</b><span>${((n) => `${n} fiche${n > 1 ? "s" : ""}`)(s.fiches.filter(f => liveCards(f, s).length).length)} · ${s.quizzes.length} quiz</span></button>`).join("")}</div>`;
   wire();
 }
-// Vacances de la Toussaint (30/10): « Bilan » quizzes first, then one main subject a day (its quiz written the
-// evening before, same plan as the cloud job's « Holidays » rule), German every day, a final « Bilan » on the last day.
-// Off its day a subject waits for its day, not « a few minutes ».
-const VAC = { from: "2026-10-31", to: "2026-11-08", subj: ["mathematiques", "francais", "geschichte"],
-  day: { "2026-11-02": "mathematiques", "2026-11-03": "francais", "2026-11-04": "geschichte", "2026-11-05": "mathematiques", "2026-11-06": "francais", "2026-11-07": "geschichte" } };
+// Vacances de Noël (16/12, the parent: « mauvais bilan et c'est les vacances, réorganise le cycle de quiz pour qu'elle
+// travaille mieux et révise bien pendant les vacances » ; weak in allemand, français, histoire/géo, sciences): two
+// subjects a day (their quiz written the evening before by the cloud job, same plan as its « Holidays » rule and as
+// Rappels.gs), rest on 24-25/12 and 31/12-1/1, a « Bilan » in every subject on 2-3/1. While the plan runs, home shows
+// the subjects of the day only (not the undated tests); off its day a subject says when its quiz comes.
+const VAC = { from: "2026-12-16", to: "2027-01-03", bilan: "2027-01-02", day: {
+  "2026-12-17": ["allemand", "sciences"], "2026-12-18": ["francais", "geschichte"], "2026-12-19": ["allemand", "geografie"],
+  "2026-12-20": ["sciences", "francais"], "2026-12-21": ["allemand", "geschichte"], "2026-12-22": ["francais", "mathematiques"],
+  "2026-12-23": ["allemand", "sciences"], "2026-12-26": ["geschichte", "francais"], "2026-12-27": ["allemand", "geografie"],
+  "2026-12-28": ["sciences", "francais"], "2026-12-29": ["allemand", "geschichte"], "2026-12-30": ["geografie", "mathematiques"],
+  "2027-01-02": ["allemand", "francais", "mathematiques"], "2027-01-03": ["geschichte", "geografie", "sciences"] } };
+VAC.subj = [...new Set(Object.values(VAC.day).flat())];
 const vacOn = () => TODAY >= VAC.from && TODAY <= VAC.to;
-const vacToday = s => vacOn() && VAC.day[TODAY] === s.key;
+const vacToday = s => vacOn() && (VAC.day[TODAY] || []).includes(s.key);
 const vacNext = s => !vacOn() || !VAC.subj.includes(s.key) || vacToday(s) ? null
-  : Object.keys(VAC.day).sort().find(d => d > TODAY && VAC.day[d] === s.key) || (VAC.to > TODAY ? VAC.to : null);
+  : Object.keys(VAC.day).sort().find(d => d > TODAY && VAC.day[d].includes(s.key)) || null;
+const vacWhen = d => dayDiff(d) === 1 ? "demain" : dayDiff(d) <= 6 ? dayName(d) : "le " + d.slice(8) + "/" + d.slice(5, 7);
+const vacNames = ks => { const n = ks.filter(k => SUBJ[k]).map(k => SUBJ[k].name); return n.length > 1 ? n.slice(0, -1).join(", ") + " et " + n[n.length - 1] : n[0] || ""; };
+// A planned quiz is done when she did a quiz of that subject that day for the first time (Suivi parent's journal, or
+// this phone just now).
+const vacDid = (d, k) => (DATA.journal || []).some(j => j.d === d && j.m === k && !j.redo)
+  || (d === TODAY && new Date(+(store.get("doneAt-" + k) || 0)).toLocaleDateString("sv-SE", { timeZone: "Europe/Luxembourg" }) === TODAY);
+function vacCard() {
+  if (!vacOn()) return "";
+  const days = Object.keys(VAC.day).sort(), today = VAC.day[TODAY], next = days.find(d => d > TODAY);
+  const total = days.reduce((n, d) => n + VAC.day[d].length, 0), done = days.reduce((n, d) => n + VAC.day[d].filter(k => vacDid(d, k)).length, 0);
+  const row = k => { const s = SUBJ[k]; if (!s) return ""; const q = nextQuiz(s), ok = vacDid(TODAY, k);
+    return `<li class="lnk n-${ok ? "ok" : "todo"}" data-m="${k}" role="button" tabindex="0" data-go="${q ? "q-" + q.id : "m-" + k}"><span class="st">${ok ? "✓" : "○"}</span><span class="grow">${esc(s.name)}</span><span class="small">${ok ? (q ? "fait · reprends tes erreurs, n°" + esc(q.num) : "fait") : q ? (TODAY >= VAC.bilan ? "bilan" : "quiz n°" + esc(q.num)) : "en préparation"}</span></li>`; };
+  return `<section class="card" id="vacances"><div class="dayhead"><h2>Programme des vacances</h2><span class="small" id="vacn">${done}/${total} quiz faits</span></div>
+    <div class="dayprog" aria-hidden="true"><div style="width:${Math.round(done / total * 100)}%"></div></div>
+    ${today ? `<p class="small">${TODAY >= VAC.bilan ? "Bilan de tes vacances" : `Jour ${days.indexOf(TODAY) + 1} sur ${days.length}`} : relis d'abord tes fiches, puis fais ${today.length > 2 ? "tes 3 quiz" : "tes 2 quiz"}.</p><ul class="due today nl">${today.map(row).join("")}</ul>`
+      : `<p class="small" id="vacrest">${TODAY < days[0] ? "Ton programme commence" : "Repos aujourd'hui. Reprise"} ${next ? vacWhen(next) + " : " + esc(vacNames(VAC.day[next])) + "." : ""}</p>`}</section>`;
+}
 // 11/12 (the parent: the app is for « des révisions avant un contrôle et pour parfaire après un contrôle », revisions
 // starting « une semaine avant »): home shows only the subjects in revision (a test within 7 days, or undated) or
 // fixing a corrected test (its « Ton contrôle corrigé » series, or mistakes to correct). The others keep their fiches
@@ -510,7 +534,7 @@ const SERIES_T = ["Ton contrôle corrigé", "Ta rédaction corrigée"];
 const inRevision = s => agItems().some(it => it.matiere === s.key && testDays(it) >= 0 && (testDays(it) <= REV_DAYS || testDays(it) === SOMEDAY));
 // Tests of the older home logic (every subject on home) switch this off with localStorage « rev-only » = « 0 ».
 const revOnly = () => store.get("rev-only") !== "0";
-const homeSubj = s => !revOnly() || inRevision(s) || !!fixOf(s) || !!(nextQuiz(s) && SERIES_T.includes(nextQuiz(s).title));
+const homeSubj = s => !revOnly() || (vacOn() ? vacToday(s) : inRevision(s)) || !!fixOf(s) || !!(nextQuiz(s) && SERIES_T.includes(nextQuiz(s).title));
 function home2() {
   if (updateReady) { updateReady = false; try { sessionStorage.setItem("upd-at", Date.now()); } catch (e) {} return location.reload(); }
   setFrame("Aujourd'hui", null, false);
@@ -545,7 +569,7 @@ function home2() {
   const own = order.map(stepOf).filter(Boolean);
   const step = own.find(x => !x.wait) || (own.length ? extra.map(stepOf).filter(Boolean).find(x => !x.wait) || own[0] : null);
   const waits = own.filter(x => x.wait && x !== step);
-  const waitWhat = s => { const q = lastDone(s), v = vacNext(s); return `${q && isListening(QUIZ[q.id]) && testAhead(s) ? "Ta nouvelle écoute" : "Ton prochain quiz"} ${deName(s)} arrive ${v ? dayName(v) : "dans quelques minutes"}`; };
+  const waitWhat = s => { const q = lastDone(s), v = vacNext(s); return `${q && isListening(QUIZ[q.id]) && testAhead(s) ? "Ta nouvelle écoute" : "Ton prochain quiz"} ${deName(s)} arrive ${v ? vacWhen(v) : "dans quelques minutes"}`; };
   const tests = agItems().filter(it => it.type === "controle" && testDays(it) >= 0 && (testDays(it) <= 7 || testDays(it) === SOMEDAY)).slice(0, 2);
   const devoirs = agItems().filter(it => it.type === "devoir" && !it.done && dayDiff(it.date) >= -14 && dayDiff(it.date) <= 7);
   const redo = DATA.scans.filter(sc => sc.status === "à refaire");
@@ -561,7 +585,7 @@ function home2() {
   const card = s => {
     const { all, shown } = dueShown(due, s), q = nextQuiz(s), late = lateQuiz(s), fx = fixOf(s), ok = all.filter(d => d.read && d.ok).length;
     const open = s === (step && step.s) || ALWAYS.includes(s.key) || openGrp.has(s.key) || order.length + extra.length === 1;
-    const sumQ = fx ? "corrige " + fixN(fx) : q ? "quiz n°" + esc(q.num) : late ? "refais le n°" + esc(late.num) : vacNext(s) ? "quiz " + dayName(vacNext(s)) : "quiz en préparation";
+    const sumQ = fx ? "corrige " + fixN(fx) : q ? "quiz n°" + esc(q.num) : late ? "refais le n°" + esc(late.num) : vacNext(s) ? "quiz " + vacWhen(vacNext(s)) : "quiz en préparation";
     const head = `<div class="grp-row${open ? " open" : ""}" role="button" tabindex="0" data-grp="${s.key}" aria-expanded="${open}"><h3 class="grp" data-m="${s.key}">${esc(s.name)}</h3>
       <span class="small">${all.length ? `${ok}/${all.length} ✓ · ` : ""}${sumQ}</span><span class="chev" aria-hidden="true">›</span></div>`;
     if (!open) return `<section class="card subj" data-m="${s.key}">${head}</section>`;
@@ -572,7 +596,7 @@ function home2() {
       ${fx ? `<button class="sec" data-go="fix-${s.key}">Corriger ${fixN(fx)} du quiz n°${esc(fx.num)}</button>` : q ? `<button class="sec" data-go="q-${q.id}">Faire le quiz n°${esc(q.num)}</button>` : late ? `<button class="sec" data-go="q-${late.id}">Refaire le quiz n°${esc(late.num)}</button>` : ""}</section>`;
   };
   app.innerHTML = `${linkCard()}${askCard()}${coursCard()}${pushCard()}
-    ${tests.map(stripOf).join("")}
+    ${tests.filter(it => !vacOn() || it.date).map(stripOf).join("")}${vacCard()}
     ${scansWaiting ? `<p class="small" id="scanwait">${scansWaiting > 1 ? `${scansWaiting} scans en attente` : "1 scan en attente"} d'envoi : ${scansWaiting > 1 ? "ils partiront" : "il partira"} dès que tu auras du réseau.</p>` : ""}
     ${due.length || extra.length ? `<section class="card mission"><div class="dayhead"><h2>${allDone ? "Bravo !" : "Ta prochaine étape"}</h2>${due.length ? `<span class="small" id="dayn">${doneN}/${due.length} faites${dayQ() ? ` · ${dayQ()} questions aujourd'hui` : ""}</span>` : ""}</div>
       ${due.length ? `<div class="dayprog" aria-hidden="true"><div style="width:${Math.round(doneN / due.length * 100)}%"></div></div>` : ""}
@@ -585,7 +609,7 @@ function home2() {
       : due.length ? `<p class="sent ok">Tout est révisé pour aujourd'hui ✓</p>${extra.length ? `<p class="small">D'autres quiz t'attendent plus bas, si tu veux.</p>` : ""}`
       : `<p class="small">Rien à revoir aujourd'hui : un quiz t'attend plus bas.</p>`}
       ${due.length ? `<p class="legend"><span>○ à revoir</span><span>◐ fiche lue</span><span class="ok">✓ réussie</span></p>` : ""}</section>`
-      : DATA.subjects.some(homeSubj) ? `<p class="empty">Rien à faire aujourd'hui. Bravo !</p>`
+      : vacOn() ? "" : DATA.subjects.some(homeSubj) ? `<p class="empty">Rien à faire aujourd'hui. Bravo !</p>`
       : `<p class="empty" id="norev">Aucun contrôle dans les 7 prochains jours : rien à réviser pour l'instant. Tes fiches t'attendent dans Matières. Note tes contrôles dans l'agenda dès que tu les connais.</p>`}
     <button class="more" id="methlnk" data-go="methode">Ta méthode de révision ›</button>
     ${order.map(card).join("")}${extra.map(card).join("")}
