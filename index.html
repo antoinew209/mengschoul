@@ -378,7 +378,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "16/12 14h07";
+const BUILD = "16/12 14h21";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -494,11 +494,12 @@ function matieresView() {
 }
 // Vacances de Noël (16/12, the parent: « mauvais bilan et c'est les vacances, réorganise le cycle de quiz pour qu'elle
 // travaille mieux et révise bien pendant les vacances » ; weak in allemand, français, histoire/géo, sciences): two
-// subjects a day (their quiz written the evening before by the cloud job, same plan as its « Holidays » rule and as
+// subjects a day from 16/12 itself (the parent: « Le programme commence maintenant ?!!! »; their quiz written the evening before by the cloud job, same plan as its « Holidays » rule and as
 // Rappels.gs), rest on 24-25/12 and 31/12-1/1, a « Bilan » in every subject on 2-3/1. While the plan runs, home shows
 // the subjects of the day only (not the undated tests); off its day a subject says when its quiz comes.
 const VAC = { from: "2026-12-16", to: "2027-01-03", bilan: "2027-01-02", day: {
-  "2026-12-17": ["allemand", "sciences"], "2026-12-18": ["francais", "geschichte"], "2026-12-19": ["allemand", "geografie"],
+  "2026-12-16": ["allemand", "sciences"], "2026-12-17": ["francais", "geografie"],
+  "2026-12-18": ["francais", "geschichte"], "2026-12-19": ["allemand", "geografie"],
   "2026-12-20": ["sciences", "francais"], "2026-12-21": ["allemand", "geschichte"], "2026-12-22": ["francais", "mathematiques"],
   "2026-12-23": ["allemand", "sciences"], "2026-12-26": ["geschichte", "francais"], "2026-12-27": ["allemand", "geografie"],
   "2026-12-28": ["sciences", "francais"], "2026-12-29": ["allemand", "geschichte"], "2026-12-30": ["geografie", "mathematiques"],
