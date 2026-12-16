@@ -144,7 +144,7 @@ body.hasnav .wrap { flex: 1 0 auto; width: 100%; box-sizing: border-box; padding
 #vacances .nl li { padding: 4px 0; }
 #skip .nl li { padding: 6px 0; gap: 10px; }
 #skip .nl li .grow small { display: block; font-size: 13px; color: var(--muted); }
-#skip .mini.sk { background: transparent; color: var(--accent); border: 2px solid var(--accent); min-width: 112px; }
+#skip .mini.sk { background: transparent; color: var(--accent); border: 2px solid var(--accent); min-width: 150px; }
 #skip .mini.sk.on { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
 #vacances .nl li .grow small { display: block; font-size: 13px; color: var(--muted); }
 #vacances .nl li.n-ok .grow { text-decoration: none; }
@@ -388,7 +388,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "16/12 21h44";
+const BUILD = "16/12 21h50";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -546,11 +546,12 @@ function vacFiches(s) {
 // 16/12 (the parent: « elle doit pouvoir dire : tel sujet en telle matière n'a plus besoin d'être révisé pour le
 // prochain contrôle »): « Je la sais » on a notion. The server keeps it (s.skip) until the subject's next test is
 // behind her; meanwhile the notion leaves her fiches to revise, her list of the day, and the routine asks nothing on it.
+// Named « Pas au programme » (the parent, 16/12: what she says is that it is not in the next test, not that she knows it).
 const skipped = (s, t) => (s.skip || []).includes(t);
 function skipLink(s) {
   if (!s.review.length) return "";
   const n = (s.skip || []).length;
-  return `<section class="list"><h2>Ce que tu sais déjà</h2><button class="row" data-go="sk-${s.key}"><span class="txt"><span>Une notion n'a plus besoin d'être révisée ?</span><small>${n ? `${n} notion${n > 1 ? "s" : ""} mise${n > 1 ? "s" : ""} de côté · touche pour changer` : "Dis-le ici : elle sort de tes quiz et de tes fiches à revoir"}</small></span><span class="chev">›</span></button></section>`;
+  return `<section class="list"><h2>Pas au programme du prochain test</h2><button class="row" data-go="sk-${s.key}"><span class="txt"><span>Une notion n'est pas au programme ?</span><small>${n ? `${n} notion${n > 1 ? "s" : ""} hors programme · touche pour changer` : "Dis-le ici : elle sort de tes quiz et de tes fiches à revoir"}</small></span><span class="chev">›</span></button></section>`;
 }
 function skipView(s) {
   setFrame(s.name, s.key, true);
@@ -559,9 +560,9 @@ function skipView(s) {
   const rank = t => (tset.has(t) ? 0 : 10) + (LEVEL_RANK[levelOf(s, t)] ?? 1);
   const list = s.review.map(r => r.theme).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   const row = (t, i) => { const on = skipped(s, t), st = levelOf(s, t) || "";
-    return `<li class="${on ? "n-ok" : ""}"><span class="grow"><span class="nm">${esc(t)}</span><small>${esc(st)}${tset.has(t) ? " · dans ton contrôle" : ""}</small></span><button class="mini sk${on ? " on" : ""}" data-sk="${i}" aria-pressed="${on}">${on ? "Je la sais ✓" : "Je la sais"}</button></li>`; };
-  app.innerHTML = `<section class="list" id="skip"><h2>Ce que tu sais déjà</h2>
-    <p class="small">Touche « Je la sais » sur une notion que tu n'as plus besoin de réviser pour ${esc(when)}. Elle sort de tes quiz et de tes fiches à revoir jusqu'à ce contrôle. Touche encore pour la remettre.</p>
+    return `<li class="${on ? "n-ok" : ""}"><span class="grow"><span class="nm">${esc(t)}</span><small>${esc(st)}${tset.has(t) ? " · dans ton contrôle" : ""}</small></span><button class="mini sk${on ? " on" : ""}" data-sk="${i}" aria-pressed="${on}">${on ? "Pas au programme ✓" : "Pas au programme"}</button></li>`; };
+  app.innerHTML = `<section class="list" id="skip"><h2>Pas au programme du prochain test</h2>
+    <p class="small">Touche « Pas au programme » sur une notion qui ne sera pas dans ${esc(when)}. Elle sort de tes quiz et de tes fiches à revoir jusqu'à ce contrôle. Touche encore pour la remettre.</p>
     <ul class="due nl">${list.map(row).join("")}</ul></section>`;
   app.querySelectorAll("[data-sk]").forEach(b => b.onclick = () => {
     const t = list[+b.dataset.sk], on = !skipped(s, t);
@@ -1097,7 +1098,7 @@ function subjectView(s) {
   setFrame(s.name, s.key, true);
   const TOP = 5, TEST_MAX = 6;
   const rankT = t => LEVEL_RANK[levelOf(s, t)] ?? 1;
-  const notion = r => `<li class="lnk" role="button" tabindex="0" data-go="${themeGo(s, r.theme)}"><span class="badge ${skipped(s, r.theme) || r.status === "acquis" ? "good" : r.status === "en cours" ? "mid" : "low"}">${esc(skipped(s, r.theme) ? "je la sais" : r.status)}</span><span class="grow">${esc(r.theme)}</span><span class="chev">›</span></li>`;
+  const notion = r => `<li class="lnk" role="button" tabindex="0" data-go="${themeGo(s, r.theme)}"><span class="badge ${skipped(s, r.theme) || r.status === "acquis" ? "good" : r.status === "en cours" ? "mid" : "low"}">${esc(skipped(s, r.theme) ? "hors programme" : r.status)}</span><span class="grow">${esc(r.theme)}</span><span class="chev">›</span></li>`;
   const todo = nextQuiz(s), late = !todo && lateQuiz(s), fx = fixOf(s);
   const did = s.quizzes.filter(q => QUIZ[q.id].score), chron = did.slice().sort((a, b) => (parseInt(a.num, 10) || 0) - (parseInt(b.num, 10) || 0)).slice(-12);
   const pc = q => Math.round(QUIZ[q.id].score[0] / QUIZ[q.id].score[1] * 100);
