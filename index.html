@@ -223,6 +223,31 @@ body.hasnav .wrap { flex: 1 0 auto; width: 100%; box-sizing: border-box; padding
 .opt.right { border-color: var(--ok); background: var(--ok-bg); }
 .opt.wrong { border-color: var(--bad); background: var(--bad-bg); }
 .opt:disabled { cursor: default; }
+/* 16/12 : more kinds of exercises than « write 1-2 words » (order, match, sort, tick all, find the wrong word) */
+.xhint { margin: -4px 0 10px; font-size: 14px; color: var(--muted); }
+.xseq, .xpool { display: flex; flex-wrap: wrap; gap: 8px; }
+.xseq { min-height: 50px; padding: 8px; border: 2px dashed var(--line); border-radius: 12px; margin-bottom: 12px; align-items: center; }
+.xseq:empty::before { content: "Touche les morceaux ci-dessous dans le bon ordre"; color: var(--muted); font-size: 14px; }
+.xc, .xpb, .xcb, .xfw { font: inherit; color: var(--fg); background: var(--bg); border: 2px solid var(--line); border-radius: 10px; cursor: pointer; }
+.xc { padding: 9px 12px; }
+.xseq .xc { border-color: var(--fg); }
+.xpairs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.xpairs > div { display: flex; flex-direction: column; gap: 8px; }
+.xpb { text-align: left; padding: 9px 10px; min-height: 48px; }
+.xpb[aria-pressed="true"] { border-color: var(--fg); background: var(--chip); }
+.xnb { display: inline-block; min-width: 22px; height: 22px; line-height: 22px; border-radius: 11px; background: var(--fg); color: var(--bg); font-size: 13px; text-align: center; margin-right: 6px; }
+.xsort .xit { padding: 8px 0 10px; border-bottom: 1px solid var(--line); }
+.xsort .xit:last-child { border-bottom: 0; }
+.xsort .cats { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.xcb { padding: 7px 12px; }
+.xcb[aria-pressed="true"] { border-color: var(--fg); background: var(--chip); font-weight: 700; }
+.xfs { line-height: 2.5; margin: 4px 0 12px; }
+.xfw { padding: 3px 7px; margin: 0 1px; background: var(--chip); border-color: transparent; }
+.xfw[aria-pressed="true"] { border-color: var(--fg); }
+.xc.right, .xpb.right, .xcb.right, .xfw.right { border-color: var(--ok); background: var(--ok-bg); }
+.xc.wrong, .xpb.wrong, .xcb.wrong, .xfw.wrong { border-color: var(--bad); background: var(--bad-bg); }
+.xcb.should { border-style: dashed; border-color: var(--ok); }
+.xc:disabled, .xpb:disabled, .xcb:disabled, .xfw:disabled { cursor: default; color: var(--fg); }
 input[type=text], textarea { font: inherit; font-size: 22px; width: 100%; padding: 12px 14px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); color: var(--fg); }
 input[type=text]:focus, textarea:focus { outline: none; border-color: var(--fg); }
 input.right { border-color: var(--ok); background: var(--ok-bg); }
@@ -388,7 +413,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "16/12 21h50";
+const BUILD = "16/12 23h41";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -983,7 +1008,7 @@ function testQuiz(it) {
 // for + and ×) and one box per digit of the result, filled from the units leftwards; only the result is checked.
 const POSE = /^(Pose et (?:calcule|effectue)|Pose)\s*:\s*([\d   ]*\d(?:[.,]\d+)?)\s*([+−\-·×x*])\s*([\d   ]*\d(?:[.,]\d+)?)\s*=\s*_{3}\s*$/i;
 function poseOp(q) {
-  const m = !q.html && q.type !== "qcm" && POSE.exec(q.q || "");
+  const m = !q.html && q.type !== "qcm" && !EXO[q.type] && POSE.exec(q.q || "");
   if (!m) return null;
   const [a, b] = [m[2], m[4]].map(n => n.replace(/[\s  ]/g, "").replace(".", ","));
   const op = m[3] === "-" ? "−" : /[x×*·]/i.test(m[3]) ? "×" : m[3], mul = op === "×";
@@ -1913,6 +1938,7 @@ function toNum(s) {
 // text `w` = { usual wrong answer: explanation }, `e` = explanation for any other wrong answer.
 function whyWrong(q, given, lang) {
   if (q.type === "qcm") return (q.w && q.w[Z.chosen]) || q.e || "";
+  if (EXO[q.type]) return q.e || "";
   const g = normText(given, q.lang || lang), hit = q.w && Object.keys(q.w).find(k => normText(k, q.lang || lang) === g);
   return (hit && q.w[hit]) || q.e || "";
 }
@@ -2018,6 +2044,148 @@ function secondChance(quiz, missed) {
   Z = { quiz, retry: true, qs: missed.map(q => variant(q, true)), i: 0, answers: [], fixed: 0, total: missed.length };
   show();
 }
+// 16/12 (« c'est toujours des exercices où je dois compléter des phrases avec 1 ou 2 mots ») : other kinds of exercises.
+//  ordre  : o = the pieces in the right order (alts = other right orders, sep = joiner shown in the answer)
+//  paires : p = [[left, right], …] to match
+//  tri    : c = 2-3 categories, o = [[item, category index], …]
+//  multi  : o = options, a = [indexes of every right one]
+//  faute  : s = a sentence with one wrong word, a = its index (words split on spaces), c = accepted corrections (optional)
+// The pieces are shuffled at each showing; a question is right only when all of it is right.
+const EXO = { ordre: 1, paires: 1, tri: 1, multi: 1, faute: 1 };
+const EXO_HINT = { ordre: "Touche les morceaux dans le bon ordre. Touche un morceau placé pour l'enlever.",
+  paires: "Touche un mot à gauche, puis celui qui va avec à droite.", tri: "Range chaque élément dans la bonne colonne.",
+  multi: "Plusieurs bonnes réponses : coche-les toutes.", faute: "Un mot est faux : touche-le." };
+const xWords = q => String(q.s || "").split(/\s+/).filter(Boolean);
+const xSep = q => q.sep !== undefined ? q.sep : " · ";
+function exoHtml(q) {
+  const n = k => `<span class="xnb">${k + 1}</span>`;
+  let mix = (len) => { const ks = shuffle([...Array(len).keys()]); if (len > 1 && ks.every((k, j) => k === j)) ks.push(ks.shift()); return ks; };
+  if (q.type === "ordre") { Z.x = { pool: mix(q.o.length), seq: [] }; return `<div class="xseq" id="xseq"></div><div class="xpool" id="xpool"></div>`; }
+  if (q.type === "paires") {
+    Z.x = { sel: null, link: q.p.map(() => null), rs: mix(q.p.length) };
+    return `<div class="xpairs"><div>${q.p.map((p, k) => `<button class="xpb" data-l="${k}" aria-pressed="false">${esc(p[0])}</button>`).join("")}</div>
+      <div>${Z.x.rs.map(k => `<button class="xpb" data-r="${k}">${esc(q.p[k][1])}</button>`).join("")}</div></div>`;
+  }
+  if (q.type === "tri") {
+    Z.x = { pick: q.o.map(() => null), order: mix(q.o.length) };
+    return `<div class="xsort">${Z.x.order.map(k => `<div class="xit" data-i="${k}"><div>${esc(q.o[k][0])}</div>
+      <div class="cats">${q.c.map((c, m) => `<button class="xcb" data-i="${k}" data-c="${m}" aria-pressed="false">${esc(c)}</button>`).join("")}</div></div>`).join("")}</div>`;
+  }
+  if (q.type === "multi") {
+    Z.x = { on: new Set(), order: mix(q.o.length) };
+    return `<div class="opts">${Z.x.order.map(k => `<button class="opt" data-k="${k}" aria-pressed="false">☐ ${esc(q.o[k])}</button>`).join("")}</div>`;
+  }
+  // faute
+  Z.x = { sel: null };
+  const keys = KEYS[q.lang || Z.quiz.lang] || [];
+  return `<p class="xfs">${xWords(q).map((w, k) => `<button class="xfw" data-k="${k}" aria-pressed="false">${esc(w)}</button>`).join(" ")}</p>
+    ${q.c ? `<div id="xfix" hidden><p class="xhint" style="margin:0 0 6px">Écris ce mot correctement :</p>
+      <input type="text" id="ans" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Le bon mot" aria-label="Le bon mot">
+      ${keys.length ? `<div class="keys">${keys.map(c => `<button type="button" data-c="${c}">${c}</button>`).join("")}</div>` : ""}</div>` : ""}`;
+}
+function exoWire(q, act) {
+  const X = Z.x;
+  if (q.type === "ordre") {
+    const seq = document.getElementById("xseq"), pool = document.getElementById("xpool");
+    const draw = () => {
+      seq.innerHTML = X.seq.map((k, j) => `<button class="xc" data-s="${j}">${esc(q.o[k])}</button>`).join("");
+      pool.innerHTML = X.pool.map((k, j) => `<button class="xc" data-p="${j}">${esc(q.o[k])}</button>`).join("");
+      seq.querySelectorAll(".xc").forEach(b => b.onclick = () => { if (Z.checked) return; X.pool.push(X.seq.splice(+b.dataset.s, 1)[0]); draw(); });
+      pool.querySelectorAll(".xc").forEach(b => b.onclick = () => { if (Z.checked) return; X.seq.push(X.pool.splice(+b.dataset.p, 1)[0]); draw(); });
+      act.disabled = X.pool.length > 0;
+    };
+    X.draw = draw; draw();
+  } else if (q.type === "paires") {
+    const draw = () => {
+      app.querySelectorAll(".xpb[data-l]").forEach(b => { const k = +b.dataset.l; b.setAttribute("aria-pressed", X.sel === k);
+        b.innerHTML = (X.link[k] !== null ? `<span class="xnb">${k + 1}</span>` : "") + esc(q.p[k][0]); });
+      app.querySelectorAll(".xpb[data-r]").forEach(b => { const r = +b.dataset.r, l = X.link.indexOf(r);
+        b.innerHTML = (l >= 0 ? `<span class="xnb">${l + 1}</span>` : "") + esc(q.p[r][1]); });
+      act.disabled = X.link.some(v => v === null);
+    };
+    app.querySelectorAll(".xpb[data-l]").forEach(b => b.onclick = () => { if (Z.checked) return; const k = +b.dataset.l; X.sel = X.sel === k ? null : k; draw(); });
+    app.querySelectorAll(".xpb[data-r]").forEach(b => b.onclick = () => {
+      if (Z.checked) return;
+      const r = +b.dataset.r, was = X.link.indexOf(r);
+      if (X.sel === null) { if (was >= 0) X.link[was] = null; draw(); return; }  // tapping a linked word alone unlinks it
+      if (was >= 0) X.link[was] = null;
+      X.link[X.sel] = r;
+      X.sel = X.link.indexOf(null) >= 0 ? X.link.indexOf(null) : null;  // next left word to match, ready
+      draw();
+    });
+    X.sel = 0; draw();
+  } else if (q.type === "tri") {
+    app.querySelectorAll(".xcb").forEach(b => b.onclick = () => {
+      if (Z.checked) return;
+      const k = +b.dataset.i; X.pick[k] = +b.dataset.c;
+      app.querySelectorAll(`.xcb[data-i="${k}"]`).forEach(x => x.setAttribute("aria-pressed", x === b));
+      act.disabled = X.pick.some(v => v === null);
+    });
+  } else if (q.type === "multi") {
+    app.querySelectorAll(".opt").forEach(b => b.onclick = () => {
+      if (Z.checked) return;
+      const k = +b.dataset.k; X.on.has(k) ? X.on.delete(k) : X.on.add(k);
+      b.setAttribute("aria-pressed", X.on.has(k)); b.textContent = (X.on.has(k) ? "☑ " : "☐ ") + q.o[k];
+      act.disabled = !X.on.size;
+    });
+  } else {
+    const inp = document.getElementById("ans"), ready = () => { act.disabled = X.sel === null || (q.c && !inp.value.trim()); };
+    app.querySelectorAll(".xfw").forEach(b => b.onclick = () => {
+      if (Z.checked) return;
+      X.sel = +b.dataset.k;
+      app.querySelectorAll(".xfw").forEach(x => x.setAttribute("aria-pressed", x === b));
+      if (q.c) { document.getElementById("xfix").hidden = false; inp.focus(); }
+      ready();
+    });
+    if (inp) {
+      inp.oninput = ready;
+      inp.onkeydown = e => { if (e.key === "Enter" && !act.disabled) act.click(); };
+      app.querySelectorAll(".keys button").forEach(b => b.onclick = () => {
+        const s = inp.selectionStart ?? inp.value.length, e = inp.selectionEnd ?? s;
+        inp.value = inp.value.slice(0, s) + b.dataset.c + inp.value.slice(e);
+        inp.focus(); inp.setSelectionRange(s + 1, s + 1); ready();
+      });
+    }
+  }
+}
+// Marks the pieces right / wrong and returns what she gave and the right answer, as text for the correction and her result.
+function exoCheck(q) {
+  const X = Z.x, lang = q.lang || Z.quiz.lang;
+  app.querySelectorAll(".xc, .xpb, .xcb, .xfw, .opt").forEach(b => b.disabled = true);
+  if (q.type === "ordre") {
+    const got = X.seq.map(k => q.o[k]), same = o => o.length === got.length && o.every((x, j) => normText(x, lang) === normText(got[j], lang));
+    const ok = same(q.o) || (q.alts || []).some(same);
+    app.querySelectorAll("#xseq .xc").forEach((b, j) => b.classList.add(ok || normText(got[j], lang) === normText(q.o[j], lang) ? "right" : "wrong"));
+    return { ok, given: got.join(xSep(q)), right: q.o.join(xSep(q)) };
+  }
+  if (q.type === "paires") {
+    app.querySelectorAll(".xpb[data-l]").forEach(b => { const k = +b.dataset.l; b.classList.add(X.link[k] === k ? "right" : "wrong"); });
+    app.querySelectorAll(".xpb[data-r]").forEach(b => { const r = +b.dataset.r; b.classList.add(X.link[r] === r ? "right" : "wrong"); });
+    return { ok: X.link.every((r, k) => r === k), given: q.p.map((p, k) => `${p[0]} → ${q.p[X.link[k]][1]}`).join(" · "),
+      right: q.p.map(p => `${p[0]} → ${p[1]}`).join(" · ") };
+  }
+  if (q.type === "tri") {
+    app.querySelectorAll(".xit").forEach(row => {
+      const k = +row.dataset.i, good = X.pick[k] === q.o[k][1];
+      row.querySelectorAll(".xcb").forEach(b => { const m = +b.dataset.c;
+        if (m === X.pick[k]) b.classList.add(good ? "right" : "wrong"); else if (!good && m === q.o[k][1]) b.classList.add("should"); });
+    });
+    const by = pick => q.c.map((c, m) => `${c} : ${q.o.filter((x, k) => pick(k) === m).map(x => x[0]).join(", ") || "rien"}`).join(" · ");
+    return { ok: q.o.every((x, k) => X.pick[k] === x[1]), given: by(k => X.pick[k]), right: by(k => q.o[k][1]) };
+  }
+  if (q.type === "multi") {
+    const good = new Set(q.a);
+    app.querySelectorAll(".opt").forEach(b => { const k = +b.dataset.k; if (good.has(k)) b.classList.add("right"); else if (X.on.has(k)) b.classList.add("wrong"); });
+    return { ok: X.on.size === good.size && [...X.on].every(k => good.has(k)), given: [...X.on].map(k => q.o[k]).join(" · "), right: q.a.map(k => q.o[k]).join(" · ") };
+  }
+  const ws = xWords(q), inp = document.getElementById("ans"), fix = inp ? inp.value.trim() : "";
+  if (inp) inp.readOnly = true;
+  app.querySelectorAll(".keys button").forEach(b => b.disabled = true);
+  const okWord = X.sel === q.a, okFix = !q.c || q.c.some(c => normText(c, lang) === normText(fix, lang));
+  app.querySelectorAll(".xfw").forEach(b => { const k = +b.dataset.k; if (k === q.a) b.classList.add(okWord && okFix ? "right" : okWord ? "wrong" : "right"); else if (k === X.sel) b.classList.add("wrong"); });
+  if (inp) inp.classList.add(okWord && okFix ? "right" : "wrong");
+  return { ok: okWord && okFix, given: (ws[X.sel] || "") + (q.c ? " → " + fix : ""), right: ws[q.a] + (q.c ? " → " + q.c[0] : "") };
+}
 function show() {
   const grp = listenGroup(Z.i);
   if (grp) return showGroup(grp);
@@ -2025,7 +2193,9 @@ function show() {
   Z.chosen = null; Z.checked = false;
   count.textContent = Z.retry ? "Reste " + (Z.qs.length - i) : (i + 1) + " / " + Z.qs.length; fitTitle();
   let body;
-  if (q.type === "qcm") {
+  if (EXO[q.type]) {
+    body = exoHtml(q);
+  } else if (q.type === "qcm") {
     body = `<div class="opts">${q.o.map((o, k) => `<button class="opt" data-k="${k}" aria-pressed="false">${esc(o)}</button>`).join("")}</div>`;
   } else {
     const keys = q.type === "num" ? [] : (KEYS[q.lang || lang] || []);
@@ -2042,13 +2212,16 @@ function show() {
       <p class="hint" id="nogerman" hidden>Ce navigateur n'a pas de voix allemande : le texte serait lu avec un mauvais accent. Sur ordinateur, ouvre le portail avec Microsoft Edge ou Google Chrome, ou bien fais l'écoute sur ton téléphone.</p>`
       : `<p class="hint">Ton téléphone ne peut pas lire à voix haute : lis le texte.</p><p class="heard">${esc(q.audio)}</p>` : ""}
     ${q.fig ? figSvg(q.fig) : ""}
-    ${pose ? `<p class="q">${esc(pose.label)}</p>${pose.html}` : `<p class="q">${q.html ? q.q : esc(q.q).replaceAll("___", "<b>___</b>")}</p>`}
+    ${pose ? `<p class="q">${esc(pose.label)}</p>${pose.html}` : `<p class="q">${q.html ? q.q : esc(q.q || "").replaceAll("___", "<b>___</b>")}</p>`}
     ${q.h ? `<p class="hint">(${esc(q.h)})</p>` : ""}
+    ${EXO[q.type] && !(q.type === "faute" && q.q) ? `<p class="xhint">${EXO_HINT[q.type]}</p>` : ""}
     ${body}
     <div id="fb"></div>
     <button class="main" id="act" disabled>Vérifier</button></section>`;
   const act = document.getElementById("act");
-  if (q.type === "qcm") {
+  if (EXO[q.type]) {
+    exoWire(q, act);
+  } else if (q.type === "qcm") {
     app.querySelectorAll(".opt").forEach(b => b.onclick = () => {
       if (Z.checked) return;
       Z.chosen = +b.dataset.k;
@@ -2077,7 +2250,9 @@ function check() {
   const { quiz, i } = Z, q = Z.qs[i];
   Z.checked = true;
   let ok, given, right;
-  if (q.type === "qcm") {
+  if (EXO[q.type]) {
+    ({ ok, given, right } = exoCheck(q));
+  } else if (q.type === "qcm") {
     ok = Z.chosen === q.a; given = q.o[Z.chosen]; right = q.o[q.a];
     app.querySelectorAll(".opt").forEach(b => {
       b.disabled = true;
@@ -2092,7 +2267,7 @@ function check() {
   }
   const trap = !Z.retry && q.p && activePieges().find(p => p.id === q.p);
   if (Z.retry) { if (ok) Z.fixed++; else Z.qs.push(variant(q.base, !q.usedAlt)); }  // missed again: comes back at the end
-  else Z.answers.push({ ok, given, right, t: q.t, p: q.p, src: q, q: q.html ? q.q.replace(/<[^>]+>/g, "") : q.q });
+  else Z.answers.push({ ok, given, right, t: q.t, p: q.p, src: q, q: (q.html ? q.q.replace(/<[^>]+>/g, "") : q.q || EXO_HINT[q.type] || "") + (q.type === "faute" ? " « " + q.s + " »" : "") });
   const why = ok ? "" : whyWrong(q, given, quiz.lang);
   const pg = trap ? `<span class="pg">${ok ? "Piège déjoué ✓" : `C'est un de tes pièges : ${esc(trap.titre)}`}</span>` : "";
   document.getElementById("fb").innerHTML = ok
