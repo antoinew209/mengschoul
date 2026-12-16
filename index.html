@@ -141,6 +141,12 @@ body.hasnav .wrap { flex: 1 0 auto; width: 100%; box-sizing: border-box; padding
 .legend .ok, .nl .n-ok .st { color: var(--ok); }
 .subj { gap: 6px; }
 .subj .grp-row { border-top: 0; padding-top: 0; }
+#vacances .nl li { padding: 4px 0; }
+#vacances .nl li .grow small { display: block; font-size: 13px; color: var(--muted); }
+#vacances .nl li.n-ok .grow { text-decoration: none; }
+#vacances .nl li.n-ok .grow .nm { text-decoration: line-through; }
+#vacances .nl li .fl { width: 74px; flex: none; text-align: center; padding: 6px 0; font-size: 14px; background: transparent; color: var(--accent); border: 2px solid var(--accent); }
+#vacances .nl li span.fl { border: 0; }
 .nl li .st { width: 22px; flex: none; text-align: center; font-size: 18px; font-weight: 700; color: var(--muted); }
 .nl li.n-half .st { color: var(--gold); }
 .nl li.n-ok .grow { color: var(--muted); text-decoration: line-through; }
@@ -378,7 +384,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "16/12 14h27";
+const BUILD = "16/12 14h36";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -422,6 +428,7 @@ function render() {
   if (t.startsWith("m-") && SUBJ[t.slice(2)]) return subjectView(SUBJ[t.slice(2)]);
   if (t.startsWith("q-") && QUIZ[t.slice(2)]) return QUIZ[t.slice(2)].light || !fixOf(QUIZ[t.slice(2)].subject) ? quizIntro(QUIZ[t.slice(2)]) : fixView(QUIZ[t.slice(2)].subject, true);
   if (t.startsWith("fix-") && SUBJ[t.slice(4)]) return fixView(SUBJ[t.slice(4)]);
+  if (t.startsWith("vf-") && SUBJ[t.slice(3)]) return vacFiches(SUBJ[t.slice(3)]);
   if (t.startsWith("f-") && FICHE[t.slice(2)]) return ficheView(FICHE[t.slice(2)]);
   if (t.startsWith("fa-") && FICHE[t.slice(3)]) return ficheView(FICHE[t.slice(3)], true);
   if (t.startsWith("ft-") && FICHE[t.slice(3)]) return ficheView(FICHE[t.slice(3)], true, 0, true);
@@ -466,7 +473,8 @@ const redoLi = sc => `<li class="redo" role="button" tabindex="0" data-go="${red
   <span class="grow">${esc(sc.label)}${sc.note ? `<br><span class="small">${esc(sc.note)}</span>` : ""}</span><span class="chev" aria-hidden="true">›</span></li>`;
 // A subject after « de »: « de géographie », « d'histoire » (other names stay as written).
 const deName = s => { const n = /^(Allemand|Français|Mathématiques|Sciences|Histoire|Géographie|Musique|Vie et société|Arts plastiques)$/.test(s.name) ? s.name.toLowerCase() : s.name; return (/^[aeiouhéâ]/i.test(n) ? "d'" : "de ") + n; };
-function wire() { app.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go)); }
+// stopPropagation: a button inside a tappable row (« Fiches » in a holiday row) opens its own page, not the row's too.
+function wire() { app.querySelectorAll("[data-go]").forEach(b => b.onclick = e => { e.stopPropagation(); go(b.dataset.go); }); }
 
 
 // ---------- home, version 2 (since 27/10; localStorage home2=0 brings the old home back) ----------
@@ -513,12 +521,28 @@ const vacNames = ks => { if (ks.length >= 6) return "toutes tes matières"; cons
 // this phone just now).
 const vacDid = (d, k) => (DATA.journal || []).some(j => j.d === d && j.m === k && !j.redo)
   || (d === TODAY && new Date(+(store.get("doneAt-" + k) || 0)).toLocaleDateString("sv-SE", { timeZone: "Europe/Luxembourg" }) === TODAY);
+// 16/12 (the parent: « un accès direct aux fiches correspondantes au même endroit »): each holiday row has a « Fiches »
+// button: the subject's fiches on the notions of its quiz to do, weakest first, then the others folded.
+function vacFiches(s) {
+  setFrame(s.name, s.key, true);
+  const q = nextQuiz(s), qt = new Set(q ? (q.questions || []).map(x => x.t) : []);
+  const rank = f => Math.min(9, ...ficheThemes(f).filter(t => !qt.size || qt.has(t)).map(t => LEVEL_RANK[levelOf(s, t)] ?? 1));
+  const mine = s.fiches.filter(f => !qt.size || ficheThemes(f).some(t => qt.has(t))).sort((a, b) => rank(a) - rank(b));
+  const other = s.fiches.filter(f => !mine.includes(f));
+  app.innerHTML = `<section class="list"><h2>${q ? `Pour ton quiz n°${esc(q.num)}` : "Tes fiches"}</h2>
+      <p class="small">Relis-les avant de faire ton quiz.</p>${mine.map(f => ficheRowNotions(f, s)).join("") || `<p class="empty">Pas de fiche sur ce quiz.</p>`}
+      ${q ? `<button class="main" data-go="q-${q.id}">Faire le quiz n°${esc(q.num)}</button>` : ""}</section>
+    ${other.length ? `<section class="list"><h2>Tes autres fiches</h2><button class="more" id="vfo">Voir les ${other.length} autres fiches</button></section>` : ""}`;
+  const b = document.getElementById("vfo");
+  if (b) b.onclick = () => { b.outerHTML = other.map(f => ficheRowNotions(f, s)).join(""); wire(); };
+  wire();
+}
 function vacCard() {
   if (!vacOn()) return "";
   const days = Object.keys(VAC.day).sort(), today = VAC.day[TODAY], next = days.find(d => d > TODAY);
   const total = days.reduce((n, d) => n + VAC.day[d].length, 0), done = days.reduce((n, d) => n + VAC.day[d].filter(k => vacDid(d, k)).length, 0);
   const row = k => { const s = SUBJ[k]; if (!s) return ""; const q = nextQuiz(s), ok = vacDid(TODAY, k);
-    return `<li class="lnk n-${ok ? "ok" : "todo"}" data-m="${k}" role="button" tabindex="0" data-go="${q ? "q-" + q.id : "m-" + k}"><span class="st">${ok ? "✓" : "○"}</span><span class="grow">${esc(s.name)}</span><span class="small">${ok ? (q ? "fait · reprends tes erreurs, n°" + esc(q.num) : "fait") : q ? (q.title === "Bilan" ? "bilan" : "quiz n°" + esc(q.num)) : "en préparation"}</span></li>`; };
+    return `<li class="lnk n-${ok ? "ok" : "todo"}" data-m="${k}" role="button" tabindex="0" data-go="${q ? "q-" + q.id : "m-" + k}"><span class="st">${ok ? "✓" : "○"}</span><span class="grow"><span class="nm">${esc(s.name)}</span><small>${ok ? (q ? "fait · tes erreurs : quiz n°" + esc(q.num) : "fait") : q ? (q.title === "Bilan" ? "bilan · quiz n°" + esc(q.num) : "quiz n°" + esc(q.num)) : "quiz en préparation"}</small></span>${s.fiches.length ? `<button class="mini fl" data-go="vf-${k}">Fiches</button>` : `<span class="fl"></span>`}</li>`; };
   return `<section class="card" id="vacances"><div class="dayhead"><h2>Programme des vacances</h2><span class="small" id="vacn">${done}/${total} quiz faits</span></div>
     <div class="dayprog" aria-hidden="true"><div style="width:${Math.round(done / total * 100)}%"></div></div>
     ${today ? `<p class="small">${TODAY >= VAC.bilan ? "Bilan de tes vacances" : `Jour ${days.indexOf(TODAY) + 1} sur ${days.length}`} : relis d'abord tes fiches, puis fais tes ${today.length} quiz.</p><ul class="due today nl">${today.map(row).join("")}</ul>`
