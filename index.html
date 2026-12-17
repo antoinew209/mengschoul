@@ -254,7 +254,8 @@ input.right { border-color: var(--ok); background: var(--ok-bg); }
 input.wrong { border-color: var(--bad); background: var(--bad-bg); }
 .keys { display: flex; gap: 8px; flex-wrap: wrap; }
 .calcbtn { margin-top: 10px; }
-.calc { margin-top: 10px; border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
+.calc { margin-top: 10px; border: 1px solid var(--line); border-radius: 14px; padding: 10px; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.calc *, .calcbtn { touch-action: manipulation; }
 .calc .cdisp { font-size: 24px; text-align: right; min-height: 34px; padding: 4px 8px; border-radius: 10px; background: var(--chip); overflow-x: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .calc .cgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
 .calc .cgrid button { font: inherit; font-size: 22px; padding: 10px 0; border-radius: 10px; border: 1px solid var(--line); background: var(--chip); color: var(--fg); cursor: pointer; }
@@ -420,7 +421,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "17/12 12h41";
+const BUILD = "17/12 17h39";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -2230,6 +2231,14 @@ function calcWire(act) {
   const open = o => { box.hidden = !o; btn.setAttribute("aria-expanded", o); btn.textContent = o ? "🧮 Fermer la calculatrice" : "🧮 Calculatrice"; Z.calcOpen = o; };
   btn.onclick = () => open(box.hidden);
   open(!!Z.calcOpen);
+  // iPhone : des touches rapides = double-tap = zoom. On prend le toucher nous-mêmes.
+  let t0 = null;
+  box.addEventListener("touchstart", e => { const p = e.touches[0]; t0 = p ? [p.clientX, p.clientY] : null; }, { passive: true });
+  box.addEventListener("touchend", e => {
+    const b = e.target.closest && e.target.closest("button"), p = e.changedTouches[0];
+    if (!b || !t0 || !p || Math.abs(p.clientX - t0[0]) > 10 || Math.abs(p.clientY - t0[1]) > 10) return;
+    e.preventDefault(); b.click();
+  }, { passive: false });
   box.querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
     const c = b.dataset.k, op = "+−×÷".includes(c);
     if (c === "C") x = "";
