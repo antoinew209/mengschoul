@@ -253,6 +253,13 @@ input[type=text]:focus, textarea:focus { outline: none; border-color: var(--fg);
 input.right { border-color: var(--ok); background: var(--ok-bg); }
 input.wrong { border-color: var(--bad); background: var(--bad-bg); }
 .keys { display: flex; gap: 8px; flex-wrap: wrap; }
+.calcbtn { margin-top: 10px; }
+.calc { margin-top: 10px; border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
+.calc .cdisp { font-size: 24px; text-align: right; min-height: 34px; padding: 4px 8px; border-radius: 10px; background: var(--chip); overflow-x: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.calc .cgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.calc .cgrid button { font: inherit; font-size: 22px; padding: 10px 0; border-radius: 10px; border: 1px solid var(--line); background: var(--chip); color: var(--fg); cursor: pointer; }
+.calc .cgrid .cop { font-weight: 700; }
+.calc .cgrid .cput { grid-column: span 2; font-size: 15px; font-weight: 700; }
 .keys button { font: inherit; font-size: 20px; min-width: 48px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--chip); color: var(--fg); cursor: pointer; }
 .fb { border-radius: 12px; padding: 12px 14px; font-size: 17px; }
 .fb.ok { background: var(--ok-bg); color: var(--ok); }
@@ -413,7 +420,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "17/12 00h13";
+const BUILD = "17/12 12h41";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -2192,6 +2199,56 @@ function exoCheck(q) {
   if (inp) inp.classList.add(okWord && okFix ? "right" : "wrong");
   return { ok: okWord && okFix, given: (ws[X.sel] || "") + (q.c ? " → " + fix : ""), right: ws[q.a] + (q.c ? " → " + q.c[0] : "") };
 }
+// 17/12 (the parent: « au test de géographie j'aurai le droit à une calculatrice ... pour les Maßstab »): a small
+// calculator under the question, for questions with `calc` and the Maßstab questions of geografie. No eval: a tiny
+// parser for + − × ÷ with the usual priorities; numbers shown in groups of three (50 000) so a zero is not lost.
+const calcOn = q => !!q && (q.calc === true || (!!Z.quiz && !!Z.quiz.subject && Z.quiz.subject.key === "geografie" && /ma(ß|ss)stab/i.test((q.t || "") + " " + (q.q || ""))));
+function calcEval(x) {
+  const tk = x.replace(/,/g, ".").match(/\d+(?:\.\d*)?|\.\d+|[+−×÷]/g) || [];
+  let i = 0;
+  const num = () => { let sg = 1; while (tk[i] === "−" || tk[i] === "+") { if (tk[i] === "−") sg = -sg; i++; } const v = parseFloat(tk[i++]); if (!Number.isFinite(v)) throw 0; return sg * v; };
+  const term = () => { let v = num(); while (tk[i] === "×" || tk[i] === "÷") { const op = tk[i++], w = num(); if (op === "÷" && w === 0) throw 0; v = op === "×" ? v * w : v / w; } return v; };
+  let v = term();
+  while (tk[i] === "+" || tk[i] === "−") { const op = tk[i++], w = term(); v = op === "+" ? v + w : v - w; }
+  if (i < tk.length || !Number.isFinite(v)) throw 0;
+  return String(+v.toPrecision(12)).replace("-", "−").replace(".", ",");
+}
+const calcShow = x => x.replace(/\d+(,\d*)?/g, m => { const [a, b] = m.split(","); return a.replace(/\B(?=(\d{3})+$)/g, "\u202f") + (b !== undefined ? "," + b : ""); });
+function calcHtml(q) {
+  const k = (c, cl) => `<button type="button" data-k="${c}"${cl ? ` class="${cl}"` : ""}>${c}</button>`;
+  return `<button type="button" class="sec calcbtn" id="calcbtn" aria-expanded="false">🧮 Calculatrice</button>
+    <div class="calc" id="calc" hidden><div class="cdisp" id="cdisp" aria-live="polite"></div><div class="cgrid">
+    ${["7", "8", "9"].map(c => k(c)).join("")}${k("÷", "cop")}${["4", "5", "6"].map(c => k(c)).join("")}${k("×", "cop")}
+    ${["1", "2", "3"].map(c => k(c)).join("")}${k("−", "cop")}${k("0")}${k(",")}${k("=", "cop")}${k("+", "cop")}
+    ${k("C", "cop")}${k("⌫", "cop")}${q.type === "num" ? `<button type="button" class="cput" id="cput">Mettre dans ma réponse</button>` : ""}</div></div>`;
+}
+function calcWire(act) {
+  const box = document.getElementById("calc"), btn = document.getElementById("calcbtn"), disp = document.getElementById("cdisp");
+  if (!box) return;
+  let x = "", done = false;
+  const draw = () => { disp.textContent = calcShow(x) || "0"; };
+  const open = o => { box.hidden = !o; btn.setAttribute("aria-expanded", o); btn.textContent = o ? "🧮 Fermer la calculatrice" : "🧮 Calculatrice"; Z.calcOpen = o; };
+  btn.onclick = () => open(box.hidden);
+  open(!!Z.calcOpen);
+  box.querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
+    const c = b.dataset.k, op = "+−×÷".includes(c);
+    if (c === "C") x = "";
+    else if (c === "⌫") x = done ? "" : x.slice(0, -1);
+    else if (c === "=") { if (!x) return; try { x = calcEval(x); done = true; return draw(); } catch (e) { disp.textContent = "Calcul impossible"; x = ""; return; } }
+    else if (op) { if ("+−×÷".includes(x.slice(-1))) x = x.slice(0, -1); x += c; }
+    else if (c === ",") { if (done) x = ""; if (!/\d$/.test(x)) x += "0"; if (!/\d*,\d*$/.test(x)) x += ","; }
+    else { if (done) x = ""; x += c; }
+    done = false; draw();
+  });
+  const put = document.getElementById("cput");
+  if (put) put.onclick = () => {
+    let v = x; try { if (v && !done) v = calcEval(v); } catch (e) { return; }
+    const inp = document.getElementById("ans");
+    if (!v || !inp || Z.checked) return;
+    inp.value = v.replace("−", "-"); inp.oninput && inp.oninput();
+  };
+  draw();
+}
 function show() {
   const grp = listenGroup(Z.i);
   if (grp) return showGroup(grp);
@@ -2222,9 +2279,11 @@ function show() {
     ${q.h ? `<p class="hint">(${esc(q.h)})</p>` : ""}
     ${EXO[q.type] && !(q.type === "faute" && q.q) ? `<p class="xhint">${EXO_HINT[q.type]}</p>` : ""}
     ${body}
+    ${calcOn(q) ? calcHtml(q) : ""}
     <div id="fb"></div>
     <button class="main" id="act" disabled>Vérifier</button></section>`;
   const act = document.getElementById("act");
+  calcWire(act);
   if (EXO[q.type]) {
     exoWire(q, act);
   } else if (q.type === "qcm") {
