@@ -421,7 +421,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "19/12 09h32";
+const BUILD = "19/12 11h13";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -1079,7 +1079,20 @@ const nextQuiz = s => s.quizzes.filter(q => !QUIZ[q.id].score && (q.title !== "R
 // 1/12 (the parent: « elle doit corriger »): a quiz with mistakes is over only once she has corrected them (second
 // chance). Until then every quiz of that subject opens on « D'abord, corrige tes erreurs », on home too; the mistakes
 // are kept on this phone (her quiz may be replaced meanwhile), and the server notes the correction (markFixed).
-const fixOf = s => { try { const f = JSON.parse(store.get("fix-" + s.key)); return f && f.qs && f.qs.length ? f : null; } catch (e) { return null; } };
+const fixOf = s => { try { const f = JSON.parse(store.get("fix-" + s.key)); if (f && f.qs && f.qs.length) return f; } catch (e) {} return srvFix(s); };
+// 19/12 (the parent: corrections she had done were lost on the way to the server, « redonne-lui juste les corrections à
+// faire »): a quiz the server still holds as not corrected (journal fx), with the questions she missed (mq), gives her
+// the corrections again on any phone, even when this one no longer has them. Newest such quiz of the subject first.
+function srvFix(s) {
+  const js = (DATA.journal || []).filter(j => j.m === s.key && j.fx && j.mq && j.mq.length && !j.redo).sort((a, b) => (b.d + b.h).localeCompare(a.d + a.h));
+  for (const j of js) {
+    const quiz = Object.values(QUIZ).find(q => q.subject.key === s.key && String(q.num) === String(j.num));
+    if (!quiz || quiz.light || !quiz.tofix || !quiz.questions) continue;
+    const qs = j.mq.map(t => quiz.questions.find(x => x.q === t || (x.alt && x.alt.q === t))).filter((x, i, a) => x && a.indexOf(x) === i);
+    if (qs.length) return { quiz: quiz.id, num: quiz.num, title: quiz.title, lang: quiz.lang, folder: s.folder, qs, srv: true };
+  }
+  return null;
+}
 const fixN = f => f.qs.length > 1 ? `tes ${f.qs.length} erreurs` : "ton erreur";
 // 17/12 (the parent: « si elle rate un test (donc 5/10 ou moins), l'application doit exiger un nouveau test dans la
 // journée correspondant à la même matière »): her latest first-try result of the day in a subject at 50 % or less →
