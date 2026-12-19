@@ -360,6 +360,15 @@ button.main:disabled { opacity: .5; cursor: default; }
 .chk[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
 .tag { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--bg); background: var(--accent); border-radius: 6px; padding: 4px 6px; flex: none; }
 /* 2/11 : text on an accent fill is var(--bg), never white: in dark mode the accents are light (« J'ai la date » illisible). */
+#choix .nl li { padding: 8px 0; gap: 10px; border-bottom: 1px solid var(--line); }
+#choix .nl li .grow small { display: block; font-size: 13px; color: var(--muted); }
+#choix .nl li.off .nm { color: var(--muted); text-decoration: line-through; }
+#choix .tog { font: inherit; font-weight: 700; font-size: 14px; border-radius: 999px; padding: 6px 12px; min-width: 128px; cursor: pointer; border: 2px solid var(--accent); background: var(--accent); color: var(--bg); }
+#choix .tog.off { background: transparent; color: var(--muted); border-color: var(--line); }
+.fchoose { display: block; margin: 0 auto 10px; background: none; border: 2px solid var(--line); border-radius: 999px; color: var(--fg); font: inherit; font-size: 14px; font-weight: 700; padding: 7px 14px; cursor: pointer; }
+.fhidden { text-align: center; color: var(--muted); font-size: 13px; margin: 0 0 8px; }
+#unseen .grow small { display: block; color: var(--muted); }
+.unseen { display: block; margin: 10px auto 0; background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; padding: 6px 8px; cursor: pointer; }
 .mini { font: inherit; font-weight: 700; font-size: 14px; border: 0; border-radius: 999px; padding: 6px 12px; background: var(--accent); color: var(--bg); cursor: pointer; flex: none; }
 .edt { display: flex; flex-wrap: wrap; gap: 6px; }
 .ask { display: flex; flex-direction: column; gap: 8px; }
@@ -434,7 +443,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "19/12 19h43";
+const BUILD = "19/12 21h55";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -484,6 +493,8 @@ function render() {
   if (t.startsWith("fix-") && SUBJ[t.slice(4)]) return fixView(SUBJ[t.slice(4)]);
   if (t.startsWith("vf-") && SUBJ[t.slice(3)]) return vacFiches(SUBJ[t.slice(3)]);
   if (t.startsWith("sk-") && SUBJ[t.slice(3)]) return skipView(SUBJ[t.slice(3)]);
+  if (t.startsWith("un-") && SUBJ[t.slice(3)]) return unseenView(SUBJ[t.slice(3)]);
+  if (t.startsWith("fc-") && FICHE[t.slice(3)]) return ficheChoose(FICHE[t.slice(3)]);
   if (t.startsWith("f-") && FICHE[t.slice(2)]) return ficheView(FICHE[t.slice(2)]);
   if (t.startsWith("fa-") && FICHE[t.slice(3)]) return ficheView(FICHE[t.slice(3)], true);
   if (t.startsWith("ft-") && FICHE[t.slice(3)]) return ficheView(FICHE[t.slice(3)], true, 0, true);
@@ -589,7 +600,7 @@ function vacFiches(s) {
       <p class="small">Relis-les avant de faire ton quiz.</p>${mine.map(f => ficheRowNotions(f, s)).join("") || `<p class="empty">Pas de fiche sur ce quiz.</p>`}
       ${q ? `<button class="main" data-go="q-${q.id}">Faire le quiz n°${esc(q.num)}</button>` : ""}</section>
     ${other.length ? `<section class="list"><h2>Tes autres fiches</h2><button class="more" id="vfo">Voir les ${other.length} autres fiches</button></section>` : ""}
-    ${skipLink(s)}`;
+    ${skipLink(s)}${unseenLink(s)}`;
   const b = document.getElementById("vfo");
   if (b) b.onclick = () => { b.outerHTML = other.map(f => ficheRowNotions(f, s)).join(""); wire(); };
   wire();
@@ -598,7 +609,17 @@ function vacFiches(s) {
 // prochain contrôle »): « Je la sais » on a notion. The server keeps it (s.skip) until the subject's next test is
 // behind her; meanwhile the notion leaves her fiches to revise, her list of the day, and the routine asks nothing on it.
 // Named « Pas au programme » (the parent, 16/12: what she says is that it is not in the next test, not that she knows it).
-const skipped = (s, t) => (s.skip || []).includes(t);
+const skipList = (s, t) => (s.skip || []).includes(t);
+// A notion whose every card she unticked (« Choisir ce qui est à réviser ») leaves her revisions like a notion « pas au programme ».
+let offCache = { key: null, map: {} };
+function offThemes(s) {
+  if (offCache.key !== DATA.unseen) offCache = { key: DATA.unseen, map: {} };
+  if (offCache.map[s.key]) return offCache.map[s.key];
+  const on = new Set(), off = new Set();
+  if ((DATA.unseen || []).some(x => x.m === s.key)) s.fiches.forEach(f => f.cards.forEach(c => [].concat(c.t || []).forEach(t => (isUnseen(cardUid(f, c)) ? off : on).add(t))));
+  return offCache.map[s.key] = new Set([...off].filter(t => !on.has(t)));
+}
+const skipped = (s, t) => skipList(s, t) || offThemes(s).has(t);
 function skipLink(s) {
   if (!s.review.length) return "";
   const n = (s.skip || []).length;
@@ -610,18 +631,64 @@ function skipView(s) {
   const when = !it ? "ton prochain contrôle" : !it.date ? "ton prochain contrôle" : `ton contrôle de ${dayLabel(it.date)}`;
   const rank = t => (tset.has(t) ? 0 : 10) + (LEVEL_RANK[levelOf(s, t)] ?? 1);
   const list = s.review.map(r => r.theme).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-  const row = (t, i) => { const on = skipped(s, t), st = levelOf(s, t) || "";
+  const row = (t, i) => { const on = skipList(s, t), st = levelOf(s, t) || "";
     return `<li class="${on ? "n-ok" : ""}"><span class="grow"><span class="nm">${esc(t)}</span><small>${esc(st)}${tset.has(t) ? " · dans ton contrôle" : ""}</small></span><button class="mini sk${on ? " on" : ""}" data-sk="${i}" aria-pressed="${on}">${on ? "Pas au programme ✓" : "Pas au programme"}</button></li>`; };
   app.innerHTML = `<section class="list" id="skip"><h2>Pas au programme du prochain test</h2>
     <p class="small">Touche « Pas au programme » sur une notion qui ne sera pas dans ${esc(when)}. Elle sort de tes quiz et de tes fiches à revoir jusqu'à ce contrôle. Touche encore pour la remettre.</p>
     <ul class="due nl">${list.map(row).join("")}</ul></section>`;
   app.querySelectorAll("[data-sk]").forEach(b => b.onclick = () => {
-    const t = list[+b.dataset.sk], on = !skipped(s, t);
+    const t = list[+b.dataset.sk], on = !skipList(s, t);
     s.skip = (s.skip || []).filter(x => x !== t).concat(on ? [t] : []);
     store.set("data", JSON.stringify(DATA));
     queue("skipTheme", [s.key, t, on], "sk-" + s.key + "-" + t);
     skipView(s);
   });
+  wire();
+}
+// 19/12 (the parent: « des notions que ma fille a pas vu en cours, comment faire pour l'indiquer à l'application ? »,
+// « c'est pour tout type de contenu », « l'objectif est surtout qu'elle révise pas des fiches sur des notions qu'elle ne
+// doit pas ou plus réviser », « seule une partie de la fiche est hors programme ? »): « Pas à réviser » on the parts of a
+// fiche (« Choisir ce qui est à réviser », one toggle per card) or on a quiz question. It is hidden
+// on this phone at once and sent to the server (markUnseen); the routine asks nothing on it and tells the parent.
+// « Remettre » (subject page) shows it again; the routine also drops it once a lesson she scans covers it.
+const isUnseen = id => (DATA.unseen || []).some(x => x.id === id);
+const cardUid = (f, c) => "c|" + f.id + "|" + c.title;
+const schUid = (f, name) => "s|" + f.id + "|" + name;
+const qUid = (quiz, q) => "q|" + quiz.id + "|" + String(q.q || q.s || "").slice(0, 120);
+const liveQs = quiz => quiz.questions.filter(q => !isUnseen(qUid(quiz, q)) && !(q.t && offThemes(quiz.subject).has(q.t)));
+function setUnseen(item, on) {
+  DATA.unseen = (DATA.unseen || []).filter(x => x.id !== item.id).concat(on ? [{ ...item, since: TODAY }] : []);
+  store.set("data", JSON.stringify(DATA));
+  queue("markUnseen", [item, on], "un-" + item.id);
+}
+// The parts of a fiche (its cards, in the order of her lesson): she unticks those she has not seen in class or no
+// longer has to revise. One toggle per card; a fiche with nothing ticked leaves her lists of fiches to revise.
+function ficheChoose(f) {
+  setFrame(f.title, f.subject.key, true);
+  app.innerHTML = `<section class="list" id="choix"><h2>Ce que tu dois réviser</h2>
+    <p class="small">Les parties de ta fiche, dans l'ordre de ton cours. Décoche celles que tu n'as pas vues en classe, ou que tu n'as plus à réviser : elles sont cachées et tes quiz ne t'interrogent plus dessus. Coche à nouveau pour les remettre.</p>
+    <ul class="due nl">${f.cards.map((c, k) => { const on = !isUnseen(cardUid(f, c));
+      return `<li class="${on ? "" : "off"}"><span class="grow"><span class="nm">${esc(c.title)}</span><small>Partie ${k + 1} sur ${f.cards.length}</small></span><button class="tog${on ? "" : " off"}" data-tg="${k}" aria-pressed="${on}">${on ? "À réviser ✓" : "Pas à réviser"}</button></li>`; }).join("")}</ul>
+    <button class="main" data-go="f-${f.id}">Voir la fiche</button></section>`;
+  app.querySelectorAll("[data-tg]").forEach(b => b.onclick = () => {
+    const c = f.cards[+b.dataset.tg], on = !isUnseen(cardUid(f, c));
+    setUnseen({ id: cardUid(f, c), m: f.subject.key, kind: "carte", txt: c.title, fiche: f.id, card: c.title }, on);
+    ficheChoose(f);
+  });
+  wire();
+}
+function unseenLink(s) {
+  const n = (DATA.unseen || []).filter(x => x.m === s.key).length;
+  return n ? `<section class="list"><h2>Pas à réviser</h2><button class="row" data-go="un-${s.key}"><span class="txt"><span>${n} élément${n > 1 ? "s" : ""} pas à réviser</span><small>Touche pour les voir ou les remettre</small></span><span class="chev">›</span></button></section>` : "";
+}
+function unseenView(s) {
+  setFrame(s.name, s.key, true);
+  const list = (DATA.unseen || []).filter(x => x.m === s.key);
+  const kind = { carte: "Partie de fiche", schema: "Schéma", question: "Question de quiz" };
+  app.innerHTML = `<section class="list" id="unseen"><h2>Pas à réviser</h2>
+    <p class="small">Ce que tu as mis « pas à réviser » est caché, et tes quiz ne t'interrogent pas dessus. Quand tu dois le réviser à nouveau, touche « Remettre ».</p>
+    ${list.length ? `<ul class="due nl">${list.map((x, i) => `<li><span class="grow"><span class="nm">${esc(x.txt || "")}</span><small>${kind[x.kind] || ""}${x.fiche && FICHE[x.fiche] ? " · " + esc(FICHE[x.fiche].title) : ""}</small></span><button class="mini" data-unr="${i}">Remettre</button></li>`).join("")}</ul>` : `<p class="empty">Rien de caché.</p>`}</section>`;
+  app.querySelectorAll("[data-unr]").forEach(b => b.onclick = () => { setUnseen(list[+b.dataset.unr], false); unseenView(s); });
   wire();
 }
 function vacCard() {
@@ -820,7 +887,7 @@ function home() {
 
 // Traps = her recurring mistakes, listed by the cloud job; one goes out after piegeWin right answers in a row.
 const WIN = () => DATA.piegeWin || 3;
-const activePieges = () => (DATA.pieges || []).filter(p => !p.done && SUBJ[p.m]);
+const activePieges = () => (DATA.pieges || []).filter(p => !p.done && SUBJ[p.m] && !(p.t && offThemes(SUBJ[p.m]).has(p.t)));  // not on a notion she unticked
 const pips = p => `<span class="pips" aria-label="${p.streak || 0} sur ${WIN()}">${Array.from({ length: WIN() }, (_, k) => `<i class="${k < (p.streak || 0) ? "on" : ""}"></i>`).join("")}</span>`;
 // On the home page every trap opens something: the closest card of its subject's fiches (« Ce que tu confonds
 // encore » first), or else the trap's own rule and example.
@@ -900,7 +967,7 @@ function cardDone(c, s) {
   const ts = [].concat(c.t || []);
   return ts.length > 0 && ts.every(t => (s.review.find(r => r.theme === t) || {}).status === "acquis");
 }
-const liveCards = (f, s) => f.cards.filter(c => !cardDone(c, s));
+const liveCards = (f, s) => f.cards.filter(c => !cardDone(c, s) && !isUnseen(cardUid(f, c)));
 function ficheRow(f, s, all, home) {
   const n = all ? f.cards.length : liveCards(f, s).length;
   return `<button class="row"${home ? ` data-m="${s.key}"` : ""} data-go="${all ? "fa" : "f"}-${f.id}"><span class="dot"></span><span class="txt"><span>${esc(f.title)}</span><small>${n} carte${n > 1 ? "s" : ""} à faire défiler${home ? " · " + esc(s.name) : ""}</small></span></button>`;
@@ -1156,7 +1223,7 @@ function testThemes0(s, it) {
   if (it.quiz && QUIZ[it.quiz] && !run.some(q => q.id === it.quiz)) run.push(QUIZ[it.quiz]);
   return new Set(run.flatMap(q => QUIZ[q.id].questions.map(x => x.t)));
 }
-const ficheThemes = f => [...new Set(f.cards.flatMap(c => [].concat(c.t || [])))];
+const ficheThemes = f => [...new Set(f.cards.filter(c => !isUnseen(cardUid(f, c))).flatMap(c => [].concat(c.t || [])))];
 const levelOf = (s, t) => (s.review.find(r => r.theme === t) || {}).status;
 // 7/12 (the parent: « tu peux cacher celles hors contrôle »): a fiche opened from « Pour ton contrôle » shows only its
 // cards on the test's notions. A card stays when it names no notion (a recap), one of the test, or only names that
@@ -1174,8 +1241,8 @@ function ficheRowNotions(f, s, only) {
     .sort((a, b) => LEVEL_RANK[levelOf(s, a)] - LEVEL_RANK[levelOf(s, b)]);
   const low = ts.filter(t => levelOf(s, t) === "à revoir"), mid = ts.filter(t => levelOf(s, t) === "en cours");
   const what = low.length ? `à revoir : ${low.slice(0, 2).join(", ")}${low.length > 2 ? "…" : ""}` : mid.length ? `en cours : ${mid.slice(0, 2).join(", ")}${mid.length > 2 ? "…" : ""}` : "notions acquises";
-  const c = all ? f.cards.length : n;
-  return `<button class="row" data-go="${only ? "ft" : all ? "fa" : "f"}-${f.id}"><span class="dot${low.length ? " low" : ""}"></span><span class="txt"><span>${esc(f.title)}</span><small>${esc(what)} · ${c} carte${c > 1 ? "s" : ""}</small></span></button>`;
+  const c = all ? f.cards.filter(x => !isUnseen(cardUid(f, x))).length : n;
+  return `<button class="row" data-go="${only ? "ft" : all ? "fa" : "f"}-${f.id}"><span class="dot${low.length ? " low" : ""}"></span><span class="txt"><span>${esc(f.title)}</span><small>${c ? `${esc(what)} · ${c} carte${c > 1 ? "s" : ""}` : "pas à réviser"}</small></span></button>`;
 }
 function subjectView(s) {
   setFrame(s.name, s.key, true);
@@ -1212,7 +1279,7 @@ function subjectView(s) {
     ${otherF.length || s.review.length ? `<section class="list"><h2>Tout le reste</h2>
       ${otherF.length ? `<button class="more" id="allf">Voir toutes tes autres fiches (${otherF.length})</button>` : ""}
       ${s.review.length ? `<button class="more" id="alln">Voir toutes tes notions (${s.review.length})</button>` : ""}</section>` : ""}
-    ${skipLink(s)}
+    ${skipLink(s)}${unseenLink(s)}
     ${did.length ? `<section class="list"><h2>Quiz faits</h2>
       <button class="row" id="didq" aria-expanded="false"><span class="txt"><span>${did.length} quiz faits</span><small>Dernier : ${QUIZ[did[0].id].score.join("/")} · touche pour les voir</small></span>
         <span class="spark" aria-label="Tes derniers scores">${chron.map(q => `<i class="${pc(q) >= 80 ? "ok" : pc(q) < 60 ? "low" : ""}" style="height:${Math.max(pc(q), 6)}%"></i>`).join("")}</span></button>
@@ -1388,7 +1455,7 @@ function schSvg(src) {
 }
 // 11/12 (the parent: « Elle va être complètement perdue »): no red frame on cards any more; her weak points are the
 // bold sentences of the card itself. ["tip", …] = a memory trick; ["warn", …] (old fiches only) still renders.
-function cardHtml(c, k, n) {
+function cardHtml(c, k, n, f) {
   let body = "", ul = null;
   const flush = () => { if (ul) { body += `<ul>${ul}</ul>`; ul = null; } };
   (c.items || []).forEach(it => {
@@ -1408,9 +1475,17 @@ function cardHtml(c, k, n) {
 
 function ficheView(f, all, start, test) {
   setFrame(f.title, f.subject.key, true);
-  const live = liveCards(f, f.subject), tc = test && testCards(f, f.subject), cards = tc && tc.length ? tc : all || !live.length ? f.cards : live;
-  app.innerHTML = `<div class="fcards" id="car">${cards.map((c, k) => cardHtml(c, k + 1, cards.length)).join("")}</div>
+  const live = liveCards(f, f.subject), tc = test && testCards(f, f.subject), pick = tc && tc.length ? tc : all || !live.length ? f.cards : live;
+  const cards = pick.filter(c => !isUnseen(cardUid(f, c)));
+  const off = f.cards.filter(c => isUnseen(cardUid(f, c))).length;
+  const chooser = `<button class="fchoose" data-go="fc-${f.id}">Choisir ce qui est à réviser</button>${off ? `<p class="fhidden">${off} partie${off > 1 ? "s" : ""} pas à réviser, cachée${off > 1 ? "s" : ""}</p>` : ""}`;
+  if (!cards.length) {
+    app.innerHTML = `${chooser}<section class="card"><p style="margin:0">Rien à réviser dans cette fiche : tu as décoché toutes ses parties.</p></section>`;
+    return wire();
+  }
+  app.innerHTML = `${chooser}<div class="fcards" id="car">${cards.map((c, k) => cardHtml(c, k + 1, cards.length, f)).join("")}</div>
     <p class="pager" id="pager">Fais glisser pour la fiche suivante · 1 / ${cards.length}</p>`;
+  wire();
   const car = document.getElementById("car"), pager = document.getElementById("pager");
   const seen = k => { const c = cards[k]; if (c && c.t) markRead(f.subject.key, [].concat(c.t)); };  // ticks « Fiche » for today
   car.addEventListener("scroll", () => {
@@ -2122,7 +2197,7 @@ const quizLabel = quiz => `${quiz.title} ${quiz.subject.name} n°${quiz.num}`;
 function quizIntro(quiz) {
   setFrame(quiz.title, quiz.subject.key, true);
   const themes = [...new Set(quiz.questions.map(q => q.t))];
-  count.textContent = quiz.questions.length + " questions"; fitTitle();
+  count.textContent = liveQs(quiz).length + " questions"; fitTitle();
   const total = quiz.questions.length, best = quiz.score || quiz.express ? null : bestPct(quiz.subject, quiz.id);
   const traps = new Set(quiz.questions.map(q => q.p).filter(id => activePieges().some(p => p.id === id))).size;
   if (quiz.light) {  // an old quiz: only the last ones can be redone, the new quizzes take its notions again
@@ -2139,7 +2214,7 @@ function quizIntro(quiz) {
     ${traps ? `<p class="rec">Ce quiz contient <b>${traps}</b> de tes pièges.</p>` : ""}
     <p class="small">Après chaque réponse, tu vois la correction. À la fin, tes erreurs reviennent pour une deuxième chance.</p>
     <button class="main" id="go">Commencer</button></section>`;
-  document.getElementById("go").onclick = () => { Z = { quiz, qs: quiz.questions, i: 0, answers: [] }; show(); };
+  document.getElementById("go").onclick = () => { Z = { quiz, qs: liveQs(quiz), i: 0, answers: [] }; Z.qs.length ? show() : result(); };
 }
 // Her best first-try score in the subject, as a share (redone quizzes never count).
 function bestPct(s, except) {
@@ -2448,9 +2523,19 @@ function show() {
     ${body}
     ${calcOn(q) ? calcHtml(q) : ""}
     <div id="fb"></div>
-    <button class="main" id="act" disabled>Vérifier</button></section>`;
+    <button class="main" id="act" disabled>Vérifier</button>
+    ${Z.retry || q.audio ? "" : `<button class="unseen" id="unq">Pas à réviser</button>`}</section>`;
   const act = document.getElementById("act");
   calcWire(act);
+  const unq = document.getElementById("unq");
+  if (unq) unq.onclick = () => {
+    if (Z.checked || !confirm("Pas à réviser (pas vu en cours, ou plus au programme) ? La question est retirée de ce quiz et ne compte pas dans ta note.")) return;
+    hush();
+    setUnseen({ id: qUid(quiz, q), m: quiz.subject.key, kind: "question", txt: String(q.q || q.s || "").replace(/<[^>]+>/g, "").slice(0, 200), quiz: quiz.id }, true);
+    (Z.skipped = Z.skipped || []).push(q);
+    Z.qs = Z.qs.slice(0, Z.i).concat(Z.qs.slice(Z.i + 1));
+    Z.i < Z.qs.length ? show() : result();
+  };
   if (EXO[q.type]) {
     exoWire(q, act);
   } else if (q.type === "qcm") {
@@ -2481,6 +2566,7 @@ function show() {
 function check() {
   const { quiz, i } = Z, q = Z.qs[i];
   Z.checked = true;
+  const unq = document.getElementById("unq"); if (unq) unq.remove();
   let ok, given, right;
   if (EXO[q.type]) {
     ({ ok, given, right } = exoCheck(q));
@@ -2666,6 +2752,7 @@ function applyOutbox(d) {
     else if (fn === "askLearn") { if (d.scans && !d.scans.some(sc => sc.label === learnLabel(args[1], args[2], d))) d.scans.unshift({ label: learnLabel(args[1], args[2], d), demande: true, status: "reçu", note: "En préparation, prêt dans un quart d'heure environ." }); }
     else if (fn === "answerAgenda") { const it = items.find(i => i.id === args[0]); if (it && it.ask) { Object.assign(it, (it.ask.options[args[1]] || {}).set || {}); delete it.ask; } }
     else if (fn === "skipTheme") { const s = d.subjects.find(x => x.key === args[0]); if (s) s.skip = (s.skip || []).filter(t => t !== args[1]).concat(args[2] ? [args[1]] : []); }
+    else if (fn === "markUnseen") d.unseen = (d.unseen || []).filter(x => x.id !== args[0].id).concat(args[1] ? [{ ...args[0], since: TODAY }] : []);
     else if (fn === "markCours") { const c = d.cours && d.cours.list && d.cours.list.find(x => x.d === args[0] && x.m === args[1]); if (c) c.st = "rien"; }
     else if (fn === "saveResult") d.subjects.forEach(s => s.quizzes.forEach(q => { if (q.id === args[0].quiz && !q.score) { q.score = sumScore(args[0].scores); if (q.score[0] < q.score[1]) q.tofix = true; } }));
     else if (fn === "markFixed") {  // corrected on this phone, not yet on the server: already validated here
@@ -2745,8 +2832,15 @@ let linkBad = false;
 const LINK_MSG = "Ton lien de révisions a changé : ouvre le nouveau lien qu'on t'a envoyé pour enregistrer tes résultats.";
 const linkCard = () => linkBad ? `<section class="card"><p class="sent ko" style="margin:0">${LINK_MSG}</p></section>` : "";
 function result() {
-  const { quiz, answers } = Z, total = quiz.questions.length;
-  const themes = [...new Set(quiz.questions.map(q => q.t))];
+  const { quiz, answers } = Z, total = answers.length;  // questions she marked « pas vu en cours » do not count
+  if (!total) {
+    count.textContent = "Terminé"; fitTitle();
+    app.innerHTML = `<section class="card"><p style="margin:0">Toutes les questions de ce quiz sont « pas à réviser » : il ne compte pas.</p></section>
+      <button class="sec" id="home">Retour à tes révisions</button>`;
+    document.getElementById("home").onclick = () => go("");
+    return;
+  }
+  const themes = [...new Set(answers.map(a => a.t))];
   const n = answers.filter(a => a.ok).length;
   count.textContent = "Terminé"; fitTitle();
   const per = themes.map(t => { const xs = answers.filter(a => a.t === t); return { t, ok: xs.filter(a => a.ok).length, n: xs.length }; });
@@ -2754,7 +2848,8 @@ function result() {
   const ft = !quiz.score || quiz.express, fail = ft && n * 2 <= total;  // 17/12: 5/10 or less → a new test today
   const verdict = pct >= .9 ? "Excellent, c'est acquis." : pct >= .7 ? "Bien. Revois les thèmes en rouge." : pct >= .5 ? "C'est en progrès. Relis les fiches des thèmes en rouge." : fail ? "Encore du travail : relis les fiches des thèmes en rouge." : "Encore du travail : relis les fiches puis refais le quiz.";
   const texte = `${quizLabel(quiz)} : ${n}/${total}\n` + per.map(p => `${p.ok === p.n ? "OK" : "X"} ${p.t} ${p.ok}/${p.n}`).join("\n") +
-    (errs.length ? `\n\nErreurs :\n` + errs.map(e => `- ${e.q} -> "${e.given}" (juste : ${e.right})`).join("\n") : "");
+    (errs.length ? `\n\nErreurs :\n` + errs.map(e => `- ${e.q} -> "${e.given}" (juste : ${e.right})`).join("\n") : "") +
+    (Z.skipped && Z.skipped.length ? `\n\nPas à réviser (retirées du quiz) :\n` + Z.skipped.map(q => `- ${String(q.q || q.s || "").replace(/<[^>]+>/g, "")}`).join("\n") : "");
   const hits = {};
   answers.forEach(a => { if (a.p) (hits[a.p] = hits[a.p] || []).push(a.ok); });
   markOk(quiz.subject.key, per, !quiz.score || quiz.express ? hits : null);
@@ -2781,7 +2876,7 @@ function result() {
       : `<button class="sec" id="again">Refaire le quiz</button>`}
     <button class="sec" id="home">Retour à tes révisions</button>`;
   if (errs.length) document.getElementById("retry").onclick = () => secondChance(quiz, errs.map(e => e.src));
-  if (!errs.length) document.getElementById("again").onclick = () => { Z = { quiz, qs: quiz.questions, i: 0, answers: [] }; show(); };
+  if (!errs.length) document.getElementById("again").onclick = () => { Z = { quiz, qs: liveQs(quiz), i: 0, answers: [] }; Z.qs.length ? show() : result(); };
   document.getElementById("home").onclick = () => go("");
   // Her mistakes wait on this phone until she has corrected them (fixOf): no other quiz of the subject before that.
   if (errs.length) store.set("fix-" + quiz.subject.key, JSON.stringify({ quiz: quiz.id, num: quiz.num, title: quiz.title, lang: quiz.lang,
