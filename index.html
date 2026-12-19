@@ -151,6 +151,12 @@ body.hasnav .wrap { flex: 1 0 auto; width: 100%; box-sizing: border-box; padding
 .subj { gap: 6px; }
 .subj .grp-row { border-top: 0; padding-top: 0; }
 #vacances .nl li { padding: 4px 0; }
+/* 19/12 (the parent: « les espaces perdus », then « les fiches sont perdues » with chips): a subject done today keeps its
+   row and its « Fiches » button, on one line */
+#vacances .nl li.n-ok { padding: 1px 0; }
+#vacances .nl li.n-ok .grow small { display: none; }
+#vacances .nl li.lnk .fl { padding: 3px 0; font-size: 13px; }
+#vacances .nl li.n-todo .grow, #vacances .nl li.n-todo .grow small { white-space: normal; }
 #skip .nl li { padding: 6px 0; gap: 10px; }
 #skip .nl li .grow small { display: block; font-size: 13px; color: var(--muted); }
 #skip .mini.sk { background: transparent; color: var(--accent); border: 2px solid var(--accent); min-width: 150px; }
@@ -163,7 +169,8 @@ body.hasnav .wrap { flex: 1 0 auto; width: 100%; box-sizing: border-box; padding
 .nl li .st { width: 22px; flex: none; text-align: center; font-size: 18px; font-weight: 700; color: var(--muted); }
 .nl li.n-half .st { color: var(--gold); }
 .nl li.n-ok .grow { color: var(--muted); text-decoration: line-through; }
-.dayhead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.dayhead { display: flex; align-items: baseline; justify-content: space-between; gap: 2px 8px; flex-wrap: wrap; }
+.dayhead .small { white-space: nowrap; }
 .dayprog { height: 6px; border-radius: 3px; background: var(--chip); overflow: hidden; }
 .dayprog > div { height: 100%; background: var(--ok); border-radius: 3px; }
 .start { margin: 2px 0 -4px; }
@@ -328,6 +335,21 @@ details > summary { cursor: pointer; font-family: var(--display); font-weight: 6
 /* Home « À venir »: her long notes (up to 255 characters) on 2 lines; the agenda page shows them in full. */
 .due.soon .ag b { font-size: 15px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ag .btns .mini { margin-top: 0; }
+.due li.ag + li.ag { margin-top: 14px; }  /* 19/12, the parent: more space between one test's buttons and the next test */
+.agg + .agg { margin-top: 16px; }
+.agg h3 { margin: 0 0 6px; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); }
+.due li.agf { align-items: center; border-left: 4px solid var(--accent); padding-left: 12px; }
+.due li.agf + li.agf { margin-top: 10px; }
+.agf .txt b { font-size: 16px; }
+.agf .meta { font-size: 13px; gap: 6px; }
+.agf .acts { display: flex; align-items: center; gap: 4px; flex: none; }
+.agf .acts .mini { margin: 0; }
+.agf .dots { font: inherit; font-size: 20px; line-height: 1; font-weight: 800; width: 34px; height: 34px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; }
+.agf.open .dots { background: var(--chip); color: var(--fg); }
+.agf .agmore { display: none; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.agf.open .agmore { display: flex; }
+.agf .det { display: none; } .agf.open .det { display: block; margin-top: 4px; }
+.agf .agmore .mini { margin: 0; }
 /* Rappels (28/11): her lessons to scan, the « Rien de nouveau » button beside « Scanner ». */
 .due.cours li { flex-wrap: wrap; }
 .due.cours .btns { display: flex; gap: 8px; margin-left: auto; }
@@ -371,6 +393,12 @@ button.main:disabled { opacity: .5; cursor: default; }
 .unseen { display: block; margin: 10px auto 0; background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; padding: 6px 8px; cursor: pointer; }
 .mini { font: inherit; font-weight: 700; font-size: 14px; border: 0; border-radius: 999px; padding: 6px 12px; background: var(--accent); color: var(--bg); cursor: pointer; flex: none; }
 .edt { display: flex; flex-wrap: wrap; gap: 6px; }
+.edtg { width: 100%; border-collapse: separate; border-spacing: 3px; table-layout: fixed; font-size: 13px; margin: 0 -3px; }
+.edtg th { font-weight: 700; color: var(--muted); font-size: 13px; padding: 0 0 2px; }
+.edtg th:first-child, .edtg td.h { width: 40px; }
+.edtg td.h { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.edtg td.c { background: var(--chip); border-left: 3px solid var(--accent); border-radius: 5px; padding: 5px 3px 5px 5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.edtg td.c.test { background: var(--bad); color: var(--bg); border-left-color: var(--bad); }
 .ask { display: flex; flex-direction: column; gap: 8px; }
 .ask + .ask { border-top: 1px solid var(--line); padding-top: 12px; }
 .ask q { font-style: italic; color: var(--muted); }
@@ -443,7 +471,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "19/12 21h55";
+const BUILD = "19/12 23h31";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -696,7 +724,7 @@ function vacCard() {
   const days = Object.keys(VAC.day).sort(), today = VAC.day[TODAY], next = days.find(d => d > TODAY);
   const total = days.reduce((n, d) => n + VAC.day[d].length, 0), done = days.reduce((n, d) => n + VAC.day[d].filter(k => vacDid(d, k)).length, 0);
   const row = k => { const s = SUBJ[k]; if (!s) return ""; const q = nextQuiz(s), ok = vacDid(TODAY, k), fx = fixOf(s);
-    if (fx) return `<li class="lnk n-todo" data-m="${k}" role="button" tabindex="0" data-go="fix-${k}"><span class="st">○</span><span class="grow"><span class="nm">${esc(s.name)}</span><small>pas encore validé : corrige ${fixN(fx)}</small></span></li>`;
+    if (fx) return `<li class="lnk n-todo" data-m="${k}" role="button" tabindex="0" data-go="fix-${k}"><span class="st">○</span><span class="grow"><span class="nm">${esc(s.name)}</span><small>pas encore validé : corrige ${fixN(fx)}</small></span>${s.fiches.length ? `<button class="mini fl" data-go="vf-${k}">Fiches</button>` : `<span class="fl"></span>`}</li>`;
     const rt = retestOf(s);
     if (rt) return `<li class="lnk n-todo" data-m="${k}" role="button" tabindex="0" data-go="${q ? "q-" + q.id : "m-" + k}"><span class="st">○</span><span class="grow"><span class="nm">${esc(s.name)}</span><small class="retest">raté (${rt.ok}/${rt.n}) : ${q ? "nouveau test aujourd'hui, quiz n°" + esc(q.num) : "ton nouveau test arrive dans quelques minutes"}</small></span>${s.fiches.length ? `<button class="mini fl" data-go="vf-${k}">Fiches</button>` : `<span class="fl"></span>`}</li>`;
     return `<li class="lnk n-${ok ? "ok" : "todo"}" data-m="${k}" role="button" tabindex="0" data-go="${q ? "q-" + q.id : "m-" + k}"><span class="st">${ok ? "✓" : "○"}</span><span class="grow"><span class="nm">${esc(s.name)}</span><small>${ok ? (q ? "fait · tes erreurs : quiz n°" + esc(q.num) : "fait") : q ? (q.title === "Bilan" ? "bilan · quiz n°" + esc(q.num) : "quiz n°" + esc(q.num)) : "quiz en préparation"}</small></span>${s.fiches.length ? `<button class="mini fl" data-go="vf-${k}">Fiches</button>` : `<span class="fl"></span>`}</li>`; };
@@ -1522,26 +1550,56 @@ const SOMEDAY = 99;
 const testDays = it => it.type !== "controle" || it.done ? -1 : !it.date ? SOMEDAY
   : dayDiff(it.date) > 0 || dayDiff(it.date) === 0 && luxHour() < 16 ? dayDiff(it.date) : -1;
 // Lines the cloud job could not place for sure: it asks her (it.ask = { q, quote, options: [{ label, set }] }).
+// A slot of her timetable the cloud job could not read (19/12): asked like a carnet line, id « edt|<day>|<hour> ».
+const edtAsks = () => Object.entries((DATA.agenda && DATA.agenda.edt) || {}).flatMap(([d, l]) => (l || []).filter(c => c.ask).map(c => ({ id: `edt|${d}|${c.h}`, ask: c.ask })));
+const edtSlot = id => { const [, d, h] = id.split("|"); return (((DATA.agenda && DATA.agenda.edt) || {})[d] || []).find(c => c.h === h); };
 function askCard() {
-  const asks = agAll().filter(it => it.ask);
-  return asks.length ? `<section class="card" data-m="agenda"><h2>${asks.length > 1 ? "J'ai des questions" : "J'ai une question"} sur ton carnet</h2>
+  const asks = agAll().filter(it => it.ask).concat(edtAsks());
+  return asks.length ? `<section class="card" data-m="agenda"><h2>${asks.length > 1 ? "J'ai des questions" : "J'ai une question"} sur ton ${asks.every(it => it.id.startsWith("edt|")) ? "emploi du temps" : asks.some(it => it.id.startsWith("edt|")) ? "agenda" : "carnet"}</h2>
     ${asks.map(it => `<div class="ask">${it.ask.quote ? `<q>${esc(it.ask.quote)}</q>` : ""}<b>${esc(it.ask.q)}</b>
-      <div class="opts">${it.ask.options.map((o, k) => `<button class="mini${o.set && Object.keys(o.set).length ? "" : " alt"}" data-m="${SUBJ[o.set && o.set.matiere] ? o.set.matiere : "agenda"}" data-ans="${k}" data-id="${esc(it.id)}">${esc(o.label)}</button>`).join("")}</div></div>`).join("")}</section>` : "";
+      <div class="opts">${it.ask.options.map((o, k) => `<button class="mini${o.set && Object.keys(o.set).length ? "" : " alt"}" data-m="${SUBJ[o.set && (o.set.matiere || o.set.m)] ? o.set.matiere || o.set.m : "agenda"}" data-ans="${k}" data-id="${esc(it.id)}">${esc(o.label)}</button>`).join("")}</div></div>`).join("")}</section>` : "";
 }
-function agRow(it) {
+function agRow(it, full) {
   const s = SUBJ[it.matiere], d = dayDiff(it.date), late = d < 0 && !it.done;
   const prep = it.type === "controle" ? testQuiz(it) : it.quiz && QUIZ[it.quiz] && !QUIZ[it.quiz].score ? it.quiz : null;
   const wait = it.type === "controle" && s && !it.quiz && !it.done && (d >= 0 && d <= 3 || !it.date);
   const passed = it.type === "controle" && !it.done && (d <= 0 || !it.date);  // test day: she says it is behind her
   const edit = it.type === "controle" && !it.done;  // its day, or what it covers
   const what = s ? s.name : it.autre;
+  if (full) return agRowFull(it, s, d, late, prep, wait, passed, edit, full === "g" ? "" : what);
   return `<li class="ag${it.done ? " done" : ""}${late ? " late" : ""}" data-m="${s ? s.key : "agenda"}">
     ${it.type === "devoir" ? `<button class="chk" data-ag="${esc(it.id)}" aria-pressed="${!!it.done}" aria-label="Fait">✓</button>` : ""}
     <span class="txt"><span class="meta">${it.type === "devoir" ? "" : `<span class="tag">${it.type === "controle" ? "Contrôle" : "Info"}</span>`}<span>${what ? esc(what) + " · " : ""}${dayLabel(it.date)}</span>${it.type === "controle" && !it.done && d >= 2 ? `<span class="cd">dans ${d} jours</span>` : ""}</span>
       <b>${esc(it.title)}</b>${it.details ? `<small>${esc(it.details)}</small>` : ""}${wait ? `<small>Quiz de révision en préparation</small>` : ""}
-      ${prep || passed || edit ? `<span class="btns">${prep && !it.done ? `<button class="mini" data-go="q-${esc(prep)}">Réviser</button>` : ""}${edit ? `<button class="mini alt" data-go="mod-${esc(it.id)}">Modifier</button>` : ""}${passed ? `<button class="mini alt" data-passed="${esc(it.id)}">Contrôle passé ✓</button>` : ""}</span>` : ""}</span></li>`;
+      ${prep || passed || edit ? `<span class="btns">${prep && !it.done ? `<button class="mini" data-go="q-${esc(prep)}">Réviser</button>` : ""}${edit ? `<button class="mini alt" data-go="mod-${esc(it.id)}">Modifier</button>` : ""}${passed ? `<button class="mini alt" data-passed="${esc(it.id)}">Passé ✓</button>` : ""}</span>` : ""}</span></li>`;
+}
+// 19/12 (the parent: the agenda « fait trop fouilli »): on the agenda page a row is the title, one grey line under it,
+// and one coloured « Réviser »; « Modifier » and « Passé » wait behind « ⋯ ».
+// 19/12 (the parent: « il faut regrouper par matières »): one block per subject, in the order of its first item.
+function agGroups(items) {
+  const g = new Map();
+  items.forEach(it => { const k = SUBJ[it.matiere] ? it.matiere : "autre:" + (it.autre || ""); if (!g.has(k)) g.set(k, []); g.get(k).push(it); });
+  return [...g].map(([k, its]) => { const s = SUBJ[k];
+    return `<div class="agg" data-m="${s ? k : "agenda"}"><h3>${esc(s ? s.name : its[0].autre || "Autre")}</h3><ul class="due">${its.map(it => agRow(it, "g")).join("")}</ul></div>`; }).join("");
+}
+function agRowFull(it, s, d, late, prep, wait, passed, edit, what) {
+  const rev = prep && !it.done ? `<button class="mini" data-go="q-${esc(prep)}">Réviser</button>` : "";
+  const more = edit || passed || !!it.details;
+  return `<li class="ag agf${it.done ? " done" : ""}${late ? " late" : ""}" data-m="${s ? s.key : "agenda"}">
+    ${it.type === "devoir" ? `<button class="chk" data-ag="${esc(it.id)}" aria-pressed="${!!it.done}" aria-label="Fait">✓</button>` : ""}
+    <span class="txt"><b>${esc(it.title)}</b>
+      <span class="meta">${it.type !== "devoir" && it.type !== "controle" ? `<span class="tag">Info</span>` : ""}<span>${what ? esc(what) + " · " : it.type === "controle" ? "Contrôle · " : ""}${dayLabel(it.date)}</span>${it.type === "controle" && !it.done && d >= 2 ? `<span class="cd">dans ${d} jours</span>` : ""}</span>
+      ${wait ? `<small>Quiz de révision en préparation</small>` : ""}
+      ${it.details ? `<small class="det">${esc(it.details)}</small>` : ""}
+      ${more ? `<span class="agmore">${edit ? `<button class="mini alt" data-go="mod-${esc(it.id)}">Modifier</button>` : ""}${passed ? `<button class="mini alt" data-passed="${esc(it.id)}">Contrôle passé ✓</button>` : ""}</span>` : ""}</span>
+    ${rev || more ? `<span class="acts">${rev}${more ? `<button class="dots" data-more aria-label="Autres actions" aria-expanded="false">⋯</button>` : ""}</span>` : ""}</li>`;
 }
 function wireAgenda(again) {
+  app.querySelectorAll("[data-more]").forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const li = b.closest("li"), open = li.classList.toggle("open");
+    b.setAttribute("aria-expanded", open);
+  });
   // Test behind her: the reminder, the test-only home and its revision quizzes go away.
   app.querySelectorAll("[data-passed]").forEach(b => b.onclick = () => {
     const it = DATA.agenda.items.find(i => i.id === b.dataset.passed);
@@ -1558,11 +1616,12 @@ function wireAgenda(again) {
     again();
   });
   app.querySelectorAll("[data-ans]").forEach(b => b.onclick = () => {
-    const it = DATA.agenda.items.find(i => i.id === b.dataset.id), k = +b.dataset.ans;
+    const slot = b.dataset.id.startsWith("edt|"), it = slot ? edtSlot(b.dataset.id) : DATA.agenda.items.find(i => i.id === b.dataset.id), k = +b.dataset.ans;
+    if (!it || !it.ask) return again();
     Object.assign(it, it.ask.options[k].set || {});
     delete it.ask;
     store.set("data", JSON.stringify(DATA));
-    queue("answerAgenda", [it.id, k], "ans-" + it.id);
+    queue("answerAgenda", [b.dataset.id, k], "ans-" + b.dataset.id);
     again();
   });
 }
@@ -1652,7 +1711,20 @@ function wireRappels(again) {
 }
 // 4/12 (the parent: « fill rouge s'il y a un test »): a class that day with a test of its subject is filled red.
 const hasTest = (m, iso) => !!iso && agItems().some(it => it.type === "controle" && it.matiere === m && it.date === iso);
-const edtChips = (e, iso) => `<div class="edt">${e.map(c => `<span data-m="${SUBJ[c.m] ? c.m : "agenda"}"${hasTest(c.m, iso) ? ' class="test" title="Contrôle"' : ""}>${esc(c.h ? c.h + " " : "")}${esc(c.label)}</span>`).join("")}</div>`;
+const hMin = h => { const m = /(\d{1,2})\s*h\s*(\d{0,2})/.exec(h || ""); return m ? +m[1] * 60 + (+m[2] || 0) : 9999; };
+// 19/12 (the parent: « Est-ce que les espaces perdus peuvent être corrigés ? »): the week as one table, a column per day
+// and a row per hour, subjects shortened, instead of five lists of chips (774 px down to about 260 on her phone).
+const EDT_SHORT = { allemand: "All.", francais: "Fr.", mathematiques: "Maths", sciences: "Sc.", geschichte: "Hist.", geografie: "Géo.", musique: "Mus.", arts: "Arts", viesociete: "Vie", ia: "IA" };
+const edtShort = c => EDT_SHORT[c.m] || (/physique|sport/i.test(c.label) ? "Sport" : /natation/i.test(c.label) ? "Nat." : /pr[ée]ciser|…/.test(c.label) ? "?" : (w => w.length > 6 ? w.slice(0, 5) + "." : w)(String(c.label).split(/\s+/)[0]));
+function edtGrid(edt) {
+  const days = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"].filter(d => edt[d] && edt[d].length);
+  const times = [...new Map(days.flatMap(d => edt[d]).filter(c => c.h).map(c => [hMin(c.h), c.h])).entries()].sort((a, b) => a[0] - b[0]);
+  return `<table class="edtg"><tr><th></th>${days.map(d => `<th>${d[0].toUpperCase() + d.slice(1, 2)}</th>`).join("")}</tr>${times.map(([t, h]) => `<tr><td class="h">${esc(h)}</td>${days.map(d => {
+    const c = edt[d].find(x => hMin(x.h) === t), iso = nextDay(d);
+    return c ? `<td class="c${hasTest(c.m, iso) ? " test" : ""}" data-m="${SUBJ[c.m] ? c.m : "agenda"}" title="${esc(c.label)}">${esc(edtShort(c))}</td>` : "<td></td>";
+  }).join("")}</tr>`).join("")}</table>`;
+}
+const edtChips = (e, iso) => `<div class="edt">${e.slice().sort((a, b) => hMin(a.h) - hMin(b.h)).map(c => `<span data-m="${SUBJ[c.m] ? c.m : "agenda"}"${hasTest(c.m, iso) ? ' class="test" title="Contrôle"' : ""}>${esc(c.h ? c.h + " " : "")}${esc(c.label)}</span>`).join("")}</div>`;
 // The date of the next such weekday, today included (the weekly timetable shows the coming week).
 const nextDay = d => { for (let k = 0; k < 7; k++) { const iso = new Date(Date.parse(TODAY + "T12:00:00Z") + k * 864e5).toISOString().slice(0, 10); if (dayName(iso) === d) return iso; } return null; };
 function edtLine(iso) {
@@ -1664,11 +1736,10 @@ function agendaView() {
   const items = agItems().filter(it => (it.date ? dayDiff(it.date) >= 0 : !it.done) || (it.type === "devoir" && !it.done && dayDiff(it.date) >= -14));
   const edt = DATA.agenda && DATA.agenda.edt;
   app.innerHTML = `${askCard()}<section class="card" data-m="agenda"><h2>Devoirs et contrôles</h2>
-      ${items.length ? `<ul class="due">${items.map(agRow).join("")}</ul>` : `<p class="empty">Rien de noté. Scanne ton carnet pour remplir ton agenda.</p>`}</section>
-    ${edt ? `<section class="card"><h2>Ton emploi du temps</h2>${["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"].filter(d => edt[d] && edt[d].length).map(d => `
-      <div class="list"><b>${d[0].toUpperCase() + d.slice(1)}</b>${edtChips(edt[d], nextDay(d))}</div>`).join("")}</section>` : ""}
+      ${items.length ? agGroups(items) : `<p class="empty">Rien de noté. Scanne ton carnet pour remplir ton agenda.</p>`}</section>
+    ${edt ? `<section class="card" id="edtw"><h2>Ton emploi du temps</h2>${edtGrid(edt)}</section>` : ""}
     <button class="main" data-go="ajout">+ Ajouter un contrôle</button>
-    <button class="sec" data-go="scan-agenda">Scanner ton carnet ou ton emploi du temps</button>`;
+    <button class="sec" data-go="scan-agenda">Scanner carnet ou emploi du temps</button>`;
   wire(); wireAgenda(agendaView);
 }
 // She notes a test herself: subject, day, and what it is on. It is saved at once on the phone (offline too)
@@ -2750,7 +2821,7 @@ function applyOutbox(d) {
     else if (fn === "addAgenda") { if (d.agenda && !items.some(i => i.id === args[0])) items.push({ id: args[0], matiere: args[1], date: args[2], type: "controle", title: args[3], by: "elle" }); }
     else if (fn === "editTest") { const it = items.find(i => i.id === args[0]); if (it) { it.date = args[1]; if (args[2]) it.details = args[2]; else delete it.details; } }
     else if (fn === "askLearn") { if (d.scans && !d.scans.some(sc => sc.label === learnLabel(args[1], args[2], d))) d.scans.unshift({ label: learnLabel(args[1], args[2], d), demande: true, status: "reçu", note: "En préparation, prêt dans un quart d'heure environ." }); }
-    else if (fn === "answerAgenda") { const it = items.find(i => i.id === args[0]); if (it && it.ask) { Object.assign(it, (it.ask.options[args[1]] || {}).set || {}); delete it.ask; } }
+    else if (fn === "answerAgenda") { const it = String(args[0]).startsWith("edt|") ? (((d.agenda && d.agenda.edt) || {})[String(args[0]).split("|")[1]] || []).find(c => c.h === String(args[0]).split("|")[2]) : items.find(i => i.id === args[0]); if (it && it.ask) { Object.assign(it, (it.ask.options[args[1]] || {}).set || {}); delete it.ask; } }
     else if (fn === "skipTheme") { const s = d.subjects.find(x => x.key === args[0]); if (s) s.skip = (s.skip || []).filter(t => t !== args[1]).concat(args[2] ? [args[1]] : []); }
     else if (fn === "markUnseen") d.unseen = (d.unseen || []).filter(x => x.id !== args[0].id).concat(args[1] ? [{ ...args[0], since: TODAY }] : []);
     else if (fn === "markCours") { const c = d.cours && d.cours.list && d.cours.list.find(x => x.d === args[0] && x.m === args[1]); if (c) c.st = "rien"; }
