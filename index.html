@@ -421,7 +421,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "18/12 00h21";
+const BUILD = "19/12 09h32";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -2505,11 +2505,19 @@ const outbox = {
 // One sid per agenda line, so only her last tick (or answer) on it is kept and sent.
 const opOf = p => p.fn ? p : { sid: p.sid, fn: "saveResult", args: [p] };
 const offline = err => !navigator.onLine || err instanceof TypeError || /fetch|network|load failed/i.test(String(err && err.message));
+// 19/12 (the parent: « la notification dit qu'elle n'a pas fait les corrections mais elle m'assure que si »): a busy
+// server (its lock held by the evening job or the refresh her result just started, Drive quota) answered an error and
+// her correction was thrown away. Such errors are temporary: the write waits and goes again, like offline.
+// (A Google error page instead of JSON counts too.) After 3 days it is dropped, so that nothing blocks the queue for good.
+const tempErr = (err, p) => offline(err) || (Date.now() - ((p && (p.at || parseInt(p.sid, 10))) || Date.now()) < 3 * 864e5 &&
+  /Zeitüberschreitung|Exklusiv|Sperre|lock|time.?out|Limit|überschritten|too many|nicht verfügbar|unavailable|Exceeded|JSON|Unexpected token|SyntaxError/i.test(String(err && err.message)));
+// A correction the server cannot attach yet (her result is not recorded there yet: { ok: false }) waits too, up to 3 days.
+const notYet = (p, r) => p.fn === "markFixed" && r && r.ok === false && Date.now() - (p.at || 0) < 3 * 864e5;
 function queue(fn, args, sid) {
   const p = { sid: sid || Date.now() + "-" + fn, fn, args, at: Date.now() + Math.random() };
   outbox.add(p);
   if (pendingSave || flushing || outbox.all().length > 1) return flushOutbox();  // keep the order: earlier ones first
-  run(fn, ...args).then(() => outbox.done(p), err => { if (!offline(err)) outbox.done(p); });
+  run(fn, ...args).then(r => { if (!notYet(p, r)) outbox.done(p); }, err => { if (!tempErr(err, p)) outbox.done(p); });
 }
 const sumScore = sc => [Object.values(sc).reduce((a, x) => a + x[0], 0), Object.values(sc).reduce((a, x) => a + x[1], 0)];
 // What is still waiting is shown as done: a fresh or offline copy of the data must not undo her ticks and results.
@@ -2537,19 +2545,20 @@ function flushOutbox() {
   const box = outbox.all().map(opOf);
   if (flushing || pendingSave || linkBad || !box.length) return;
   flushing = true;
-  let ok = false;
+  let ok = false; const kept = new Set();
   box.reduce((pr, p) => pr.then(() => run(p.fn, ...p.args).then(r => {
+    if (notYet(p, r)) return kept.add(p.sid);  // stays for a later flush (not this one: no loop)
     outbox.done(p);
     const q = p.fn === "saveResult" && QUIZ && QUIZ[p.args[0].quiz];
     if (q && r.recorded && !q.score) q.score = sumScore(p.args[0].scores);
   }, err => {
     if (/forbidden/.test(String(err && err.message)) && p.fn !== "markFixed") linkBad = true;  // markFixed: a server not updated yet
-    if (offline(err) || linkBad) throw err;  // stop: the rest goes, in order, at the next try
+    if (tempErr(err, p) || linkBad) throw err;  // stop: the rest goes, in order, at the next try
     outbox.done(p);  // refused by the server: it would be refused again
   })), Promise.resolve())
     .then(() => { ok = true; return typeof loadData === "function" ? loadData() : !stack.length && render(); })
     .catch(() => {})
-    .finally(() => { flushing = false; if (ok && outbox.all().length) setTimeout(flushOutbox, 300); });  // queued meanwhile
+    .finally(() => { flushing = false; if (ok && outbox.all().some(x => !kept.has(x.sid))) setTimeout(flushOutbox, 300); });  // queued meanwhile
 }
 setTimeout(flushOutbox, 1500);
 addEventListener("online", flushOutbox);
