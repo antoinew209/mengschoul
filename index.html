@@ -114,7 +114,8 @@ h2 { font-family: var(--display); font-weight: 600; font-size: 18px; margin: 0; 
 .spark i.low { opacity: .45; }
 .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
 .tabs button { font: inherit; font-size: 15px; font-weight: 700; padding: 7px 12px; border-radius: 999px; border: 2px solid var(--line); background: transparent; color: var(--fg); white-space: nowrap; cursor: pointer; }
-#jfilt { margin: 4px 0 6px; }
+#jfilt, #jdays { margin: 4px 0 6px; scrollbar-width: none; }
+#jfilt::-webkit-scrollbar, #jdays::-webkit-scrollbar { display: none; }
 .tabs button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 .empty-tile span { color: var(--accent); font-weight: 700; }
 /* The tab bar is the page's last block, stuck to the bottom: the page always fills the screen (short tabs too), so the
@@ -190,6 +191,10 @@ body.hasnav .wrap { flex: 1 0 auto; width: 100%; box-sizing: border-box; padding
 .fn-s, .fn-cod, .fn-coi { font-weight: 700; }
 .fn-s { color: var(--fn-s); } .fn-cod { color: var(--fn-cod); } .fn-coi { color: var(--fn-coi); }
 .tscroll { overflow-x: auto; }
+.qtab { border-collapse: collapse; margin: 4px 0 10px; font-size: 18px; font-variant-numeric: tabular-nums; }
+.qtab th, .qtab td { border: 1.5px solid var(--line); padding: 8px 14px; text-align: center; white-space: nowrap; }
+.qtab th { background: var(--chip); font-size: 15px; }
+.qtab .qm { color: var(--accent); font-size: 20px; }
 .fbody table { border-collapse: collapse; width: 100%; font-size: 15px; font-variant-numeric: tabular-nums; }
 .fbody th { text-align: left; background: var(--chip); padding: 5px 8px; white-space: nowrap; }
 .fbody td { padding: 5px 8px; border-top: 1px solid var(--line); white-space: nowrap; }
@@ -422,7 +427,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "19/12 11h44";
+const BUILD = "19/12 12h39";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -1222,6 +1227,14 @@ function subjectView(s) {
 //   right ["ABC", …] right-angle mark at B                     eq    [["AI", "IB"], …] same-length ticks (1 tick, 2…)
 //   len   [{ s: "AB", label: "6 cm" }]                         arc   [{ c: "A", r: 4, from: 20, to: 70 }] compass arc (degrees)
 //   circle [{ c: "O", r: 3 }]       hide ["X"] points without dot or name (helpers for lines)
+// 19/12 (the parent: « pour ce type de questions elle est habituée à avoir la question présentée sous forme de
+// tableau »): a Maßstab question shows its data as at school, in a table (q.tab = { h: ["Karte", "Wirklichkeit"],
+// r: [["1 cm", "25 000 cm"], ["8 cm", "? km"]] }); the « ? » is what she finds and types below.
+function tabHtml(t) {
+  if (!t || !Array.isArray(t.r) || !t.r.length) return "";
+  const cell = x => esc(String(x == null ? "" : x)).replace(/\?/g, '<b class="qm">?</b>');
+  return `<div class="tscroll"><table class="qtab">${t.h ? `<tr>${t.h.map(x => `<th>${esc(x)}</th>`).join("")}</tr>` : ""}${t.r.map(r => `<tr>${r.map(x => `<td>${cell(x)}</td>`).join("")}</tr>`).join("")}</table></div>`;
+}
 function figSvg(f) {
   const P = f && f.pts || {}, ids = Object.keys(P).filter(k => Array.isArray(P[k]) && P[k].length === 2 && isFinite(P[k][0]) && isFinite(P[k][1]));
   if (!ids.length) return "";
@@ -1633,6 +1646,8 @@ function methodeView() {
 let allJournal = false;
 // 19/12 (the parent: « rajoute un filtre par matière »): one subject or all; the counts follow the filter.
 let jSubj = "";
+// 19/12 (the parent: « rajoute un filtre par jour aussi »): one day or all, together with the subject filter.
+let jDay = "";
 const suiviLink = () => DATA.journal ? `<button class="more" id="suivilnk" data-go="suivi">Suivi parent : chaque quiz, sa note ›</button>` : "";
 // 17/12: a failed quiz (5/10 or less) asks for a new test of the subject the same day; the parent sees whether she did it.
 const failNote = (r, J) => r.redo || !r.n || r.ok * 2 > r.n || r.d < "2026-12-17" ? ""
@@ -1643,8 +1658,14 @@ function suiviView() {
   const J0 = DATA.journal || [], J = jSubj ? J0.filter(r => r.m === jSubj) : J0;
   const subs = [...new Set(J0.map(r => r.m))].filter(m => SUBJ[m]).sort((a, b) => SUBJ[a].name.localeCompare(SUBJ[b].name, "fr"));
   const tabs = subs.length > 1 ? `<div class="tabs" id="jfilt" role="tablist">${["", ...subs].map(m => `<button role="tab" data-js="${esc(m)}" aria-selected="${m === jSubj}">${m ? esc(SUBJ[m].name) : "Toutes"}</button>`).join("")}</div>` : "";
-  const from = dayShift(TODAY, -6), xs = allJournal ? J : J.filter(r => r.d >= from);
-  const more = !allJournal && J.length > xs.length;
+  const from = dayShift(TODAY, -6), xw = allJournal ? J : J.filter(r => r.d >= from);
+  const more = !allJournal && J.length > xw.length;
+  const dayKeys = [...new Set((allJournal ? J0 : J0.filter(r => r.d >= from)).map(r => r.d))];
+  if (jDay && !dayKeys.includes(jDay)) jDay = "";
+  const shortDay = d => d === TODAY ? "Aujourd'hui" : d === dayShift(TODAY, -1) ? "Hier"
+    : new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", timeZone: "UTC" }).replace(".", "");
+  const dtabs = dayKeys.length > 1 ? `<div class="tabs" id="jdays" role="tablist">${["", ...dayKeys].map(d => `<button role="tab" data-jd="${d}" aria-selected="${d === jDay}">${d ? esc(shortDay(d)) : "Tous les jours"}</button>`).join("")}</div>` : "";
+  const xs = jDay ? xw.filter(r => r.d === jDay) : xw;
   const nWeek = J.filter(r => r.d >= from && !r.redo).length;
   const dayName = d => d === TODAY ? "Aujourd'hui" : d === dayShift(TODAY, -1) ? "Hier"
     : new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -1658,11 +1679,12 @@ function suiviView() {
         <b class="badge ${grade(r)}">${r.ok}/${r.n}</b>${r.miss.length ? `<p class="miss">À revoir : ${r.miss.map(esc).join(", ")}</p>` : ""}${r.fx ? `<p class="miss"><b>Pas validé : corrections pas faites</b></p>` : !r.redo && r.ok < r.n && r.d >= "2026-12-16" ? `<p class="miss">Corrections faites ✓</p>` : ""}${failNote(r, J)}</div>`).join("")}`;
   }).join("");
   app.innerHTML = `<section class="card" id="journal"><h2 class="chart-h">Ses quiz<span>${nWeek} sur 7 jours</span></h2>
-    ${tabs}${body || `<p class="small">Aucun quiz ${jSubj ? "de " + esc(SUBJ[jSubj] ? SUBJ[jSubj].name : jSubj) + " " : ""}ces 7 derniers jours.</p>`}
-    ${more ? `<button class="more" id="morej">Voir les jours d'avant</button>` : ""}</section>`;
+    ${tabs}${dtabs}${body || `<p class="small">Aucun quiz ${jSubj ? "de " + esc(SUBJ[jSubj] ? SUBJ[jSubj].name : jSubj) + " " : ""}${jDay ? "ce jour-là" : "ces 7 derniers jours"}.</p>`}
+    ${more && !jDay ? `<button class="more" id="morej">Voir les jours d'avant</button>` : ""}</section>`;
   const mj = document.getElementById("morej");
   if (mj) mj.onclick = () => { allJournal = true; suiviView(); };
   app.querySelectorAll("#jfilt button").forEach(b => b.onclick = () => { jSubj = b.dataset.js; suiviView(); });
+  app.querySelectorAll("#jdays button").forEach(b => b.onclick = () => { jDay = b.dataset.jd; suiviView(); });
   wire();
 }
 // Her lessons of these 7 days (Rappels): scanned, « rien de nouveau », forgotten (out of the reminder's window).
@@ -2326,6 +2348,7 @@ function show() {
       : `<p class="hint">Ton téléphone ne peut pas lire à voix haute : lis le texte.</p><p class="heard">${esc(q.audio)}</p>` : ""}
     ${q.fig ? figSvg(q.fig) : ""}
     ${pose ? `<p class="q">${esc(pose.label)}</p>${pose.html}` : `<p class="q">${q.html ? q.q : esc(q.q || "").replaceAll("___", "<b>___</b>")}</p>`}
+    ${q.tab ? tabHtml(q.tab) : ""}
     ${q.h ? `<p class="hint">(${esc(q.h)})</p>` : ""}
     ${EXO[q.type] && !(q.type === "faute" && q.q) ? `<p class="xhint">${EXO_HINT[q.type]}</p>` : ""}
     ${body}
