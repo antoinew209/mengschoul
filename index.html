@@ -114,6 +114,7 @@ h2 { font-family: var(--display); font-weight: 600; font-size: 18px; margin: 0; 
 .spark i.low { opacity: .45; }
 .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
 .tabs button { font: inherit; font-size: 15px; font-weight: 700; padding: 7px 12px; border-radius: 999px; border: 2px solid var(--line); background: transparent; color: var(--fg); white-space: nowrap; cursor: pointer; }
+#jfilt { margin: 4px 0 6px; }
 .tabs button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 .empty-tile span { color: var(--accent); font-weight: 700; }
 /* The tab bar is the page's last block, stuck to the bottom: the page always fills the screen (short tabs too), so the
@@ -421,7 +422,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "19/12 11h13";
+const BUILD = "19/12 11h44";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -1630,6 +1631,8 @@ function methodeView() {
 // journal_) = [{ d, h, m, num, title, ok, n, redo, miss }], newest first, 35 days; 7 days shown, the rest behind
 // « Voir les jours d'avant ».
 let allJournal = false;
+// 19/12 (the parent: « rajoute un filtre par matière »): one subject or all; the counts follow the filter.
+let jSubj = "";
 const suiviLink = () => DATA.journal ? `<button class="more" id="suivilnk" data-go="suivi">Suivi parent : chaque quiz, sa note ›</button>` : "";
 // 17/12: a failed quiz (5/10 or less) asks for a new test of the subject the same day; the parent sees whether she did it.
 const failNote = (r, J) => r.redo || !r.n || r.ok * 2 > r.n || r.d < "2026-12-17" ? ""
@@ -1637,7 +1640,9 @@ const failNote = (r, J) => r.redo || !r.n || r.ok * 2 > r.n || r.d < "2026-12-17
   : `<p class="miss"><b>Raté : nouveau test ${r.d === TODAY ? "à faire aujourd'hui" : "pas fait ce jour-là"}</b></p>`;
 function suiviView() {
   setFrame("Suivi parent", null, true);
-  const J = DATA.journal || [];
+  const J0 = DATA.journal || [], J = jSubj ? J0.filter(r => r.m === jSubj) : J0;
+  const subs = [...new Set(J0.map(r => r.m))].filter(m => SUBJ[m]).sort((a, b) => SUBJ[a].name.localeCompare(SUBJ[b].name, "fr"));
+  const tabs = subs.length > 1 ? `<div class="tabs" id="jfilt" role="tablist">${["", ...subs].map(m => `<button role="tab" data-js="${esc(m)}" aria-selected="${m === jSubj}">${m ? esc(SUBJ[m].name) : "Toutes"}</button>`).join("")}</div>` : "";
   const from = dayShift(TODAY, -6), xs = allJournal ? J : J.filter(r => r.d >= from);
   const more = !allJournal && J.length > xs.length;
   const nWeek = J.filter(r => r.d >= from && !r.redo).length;
@@ -1653,10 +1658,11 @@ function suiviView() {
         <b class="badge ${grade(r)}">${r.ok}/${r.n}</b>${r.miss.length ? `<p class="miss">À revoir : ${r.miss.map(esc).join(", ")}</p>` : ""}${r.fx ? `<p class="miss"><b>Pas validé : corrections pas faites</b></p>` : !r.redo && r.ok < r.n && r.d >= "2026-12-16" ? `<p class="miss">Corrections faites ✓</p>` : ""}${failNote(r, J)}</div>`).join("")}`;
   }).join("");
   app.innerHTML = `<section class="card" id="journal"><h2 class="chart-h">Ses quiz<span>${nWeek} sur 7 jours</span></h2>
-    ${body || `<p class="small">Aucun quiz ces 7 derniers jours.</p>`}
+    ${tabs}${body || `<p class="small">Aucun quiz ${jSubj ? "de " + esc(SUBJ[jSubj] ? SUBJ[jSubj].name : jSubj) + " " : ""}ces 7 derniers jours.</p>`}
     ${more ? `<button class="more" id="morej">Voir les jours d'avant</button>` : ""}</section>`;
   const mj = document.getElementById("morej");
   if (mj) mj.onclick = () => { allJournal = true; suiviView(); };
+  app.querySelectorAll("#jfilt button").forEach(b => b.onclick = () => { jSubj = b.dataset.js; suiviView(); });
   wire();
 }
 // Her lessons of these 7 days (Rappels): scanned, « rien de nouveau », forgotten (out of the reminder's window).
