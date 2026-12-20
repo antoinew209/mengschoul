@@ -471,7 +471,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "20/12 13h37";
+const BUILD = "20/12 21h10";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -727,7 +727,11 @@ function vacCard() {
     if (fx) return `<li class="lnk n-todo" data-m="${k}" role="button" tabindex="0" data-go="fix-${k}"><span class="st">○</span><span class="grow"><span class="nm">${esc(s.name)}</span><small>pas encore validé : corrige ${fixN(fx)}</small></span>${s.fiches.length ? `<button class="mini fl" data-go="vf-${k}">Fiches</button>` : `<span class="fl"></span>`}</li>`;
     const rt = retestOf(s);
     if (rt) return `<li class="lnk n-todo" data-m="${k}" role="button" tabindex="0" data-go="${q ? "q-" + q.id : "m-" + k}"><span class="st">○</span><span class="grow"><span class="nm">${esc(s.name)}</span><small class="retest">raté (${rt.ok}/${rt.n}) : ${q ? "nouveau test aujourd'hui, quiz n°" + esc(q.num) : "ton nouveau test arrive dans quelques minutes"}</small></span>${s.fiches.length ? `<button class="mini fl" data-go="vf-${k}">Fiches</button>` : `<span class="fl"></span>`}</li>`;
-    return `<li class="lnk n-${ok ? "ok" : "todo"}" data-m="${k}" role="button" tabindex="0" data-go="${q ? "q-" + q.id : "m-" + k}"><span class="st">${ok ? "✓" : "○"}</span><span class="grow"><span class="nm">${esc(s.name)}</span><small>${ok ? (q ? "fait · tes erreurs : quiz n°" + esc(q.num) : "fait") : q ? (q.title === "Bilan" ? "bilan · quiz n°" + esc(q.num) : "quiz n°" + esc(q.num)) : "quiz en préparation"}</small></span>${s.fiches.length ? `<button class="mini fl" data-go="vf-${k}">Fiches</button>` : `<span class="fl"></span>`}</li>`; };
+    // 20/12 (the parent: « elle a fait la correction, 5/5, et l'application dit que ce n'est toujours pas fait »): the
+    // corrections of an earlier quiz don't make today's quiz; her row says both, so that her correction shows.
+    const fxd = !ok && new Date(+(store.get("fixedAt-" + k) || 0)).toLocaleDateString("sv-SE", { timeZone: "Europe/Luxembourg" }) === TODAY;
+    const todo = q ? (q.title === "Bilan" ? "bilan · quiz n°" + esc(q.num) : "quiz n°" + esc(q.num)) : "quiz en préparation";
+    return `<li class="lnk n-${ok ? "ok" : "todo"}" data-m="${k}" role="button" tabindex="0" data-go="${q ? "q-" + q.id : "m-" + k}"><span class="st">${ok ? "✓" : "○"}</span><span class="grow"><span class="nm">${esc(s.name)}</span><small>${ok ? (q ? "fait · tes erreurs : quiz n°" + esc(q.num) : "fait") : fxd ? "corrections faites ✓ · " + (q ? "reste le " + todo : "ton quiz du jour est en préparation") : todo}</small></span>${s.fiches.length ? `<button class="mini fl" data-go="vf-${k}">Fiches</button>` : `<span class="fl"></span>`}</li>`; };
   return `<section class="card" id="vacances"><div class="dayhead"><h2>Programme des vacances</h2><span class="small" id="vacn">${done}/${total} quiz faits</span></div>
     <div class="dayprog" aria-hidden="true"><div style="width:${Math.round(done / total * 100)}%"></div></div>
     ${today ? `<p class="small">${TODAY >= VAC.bilan ? "Bilan de tes vacances" : `Jour ${days.indexOf(TODAY) + 1} sur ${days.length}`} : relis d'abord tes fiches, puis fais tes ${today.length} quiz.</p><ul class="due today nl">${today.map(row).join("")}</ul>`
@@ -2778,6 +2782,7 @@ function retryDone() {
   const { total, quiz } = Z, f = fixOf(quiz.subject);
   if (f) {  // done: her next quiz opens, and the server notes it (an older server refuses it: dropped, nothing lost)
     store.set("fix-" + quiz.subject.key, "");
+    store.set("fixedAt-" + quiz.subject.key, Date.now());  // her holiday row says it today (vacCard)
     queue("markFixed", [f.folder || quiz.subject.folder, String(f.num), f.qs.length], "fix-" + f.quiz + "-" + Date.now());
     if (QUIZ[f.quiz]) QUIZ[f.quiz].tofix = false;
     (DATA.journal || []).forEach(j => { if (j.m === quiz.subject.key && String(j.num) === String(f.num)) delete j.fx; });
