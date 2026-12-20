@@ -471,7 +471,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "20/12 12h56";
+const BUILD = "20/12 13h37";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -2578,9 +2578,10 @@ function show() {
   } else if (q.type === "qcm") {
     body = `<div class="opts">${q.o.map((o, k) => `<button class="opt" data-k="${k}" aria-pressed="false">${esc(o)}</button>`).join("")}</div>`;
   } else {
-    const keys = q.type === "num" ? [] : (KEYS[q.lang || lang] || []);
+    // 20/12 (the parent: « elle a pas moyen de mettre un - »): the iPhone's number pad has no minus sign.
+    const keys = q.type === "num" ? ["-"] : (KEYS[q.lang || lang] || []);
     body = `<input type="text" id="ans" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" ${q.type === "num" ? 'inputmode="decimal"' : ""} placeholder="Ta réponse" aria-label="Ta réponse">
-      ${keys.length ? `<div class="keys">${keys.map(c => `<button type="button" data-c="${c}">${c}</button>`).join("")}</div>` : ""}`;
+      ${keys.length ? `<div class="keys">${keys.map(c => `<button type="button" data-c="${c}"${c === "-" ? ' aria-label="moins"' : ""}>${c === "-" ? "−" : c}</button>`).join("")}</div>` : ""}`;
   }
   const pose = poseOp(q);
   if (pose) body = `<input type="hidden" id="ans">`;
@@ -2626,6 +2627,8 @@ function show() {
     inp.oninput = () => { act.disabled = !inp.value.trim(); };
     inp.onkeydown = e => { if (e.key === "Enter" && !act.disabled) act.click(); };
     app.querySelectorAll(".keys button").forEach(b => b.onclick = () => {
+      // The minus of a number answer puts (or takes away) the sign in front, wherever the cursor is.
+      if (q.type === "num" && b.dataset.c === "-") { inp.value = /^\s*[-−]/.test(inp.value) ? inp.value.replace(/^\s*[-−]\s*/, "") : "-" + inp.value.trimStart(); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); inp.oninput(); return; }
       const s = inp.selectionStart ?? inp.value.length, e = inp.selectionEnd ?? s;
       inp.value = inp.value.slice(0, s) + b.dataset.c + inp.value.slice(e);
       inp.focus(); inp.setSelectionRange(s + 1, s + 1); inp.oninput();
