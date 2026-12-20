@@ -471,7 +471,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "19/12 23h31";
+const BUILD = "20/12 12h56";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -1906,7 +1906,7 @@ function suiviView() {
     : new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", timeZone: "UTC" }).replace(".", "");
   const dtabs = dayKeys.length > 1 ? `<div class="tabs" id="jdays" role="tablist">${["", ...dayKeys].map(d => `<button role="tab" data-jd="${d}" aria-selected="${d === jDay}">${d ? esc(shortDay(d)) : "Tous les jours"}</button>`).join("")}</div>` : "";
   const xs = jDay ? xw.filter(r => r.d === jDay) : xw;
-  const nWeek = J.filter(r => r.d >= from && !r.redo).length;
+  const nWeek = J.filter(r => r.d >= from && !r.redo).length, nRedo = J.filter(r => r.d >= from && r.redo).length;
   const dayName = d => d === TODAY ? "Aujourd'hui" : d === dayShift(TODAY, -1) ? "Hier"
     : new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   const days = [...new Set(xs.map(r => r.d))];
@@ -1914,11 +1914,16 @@ function suiviView() {
   const body = days.map(d => {
     const rs = xs.filter(r => r.d === d), done = rs.filter(r => !r.redo);
     const ok = done.reduce((a, r) => a + r.ok, 0), n = done.reduce((a, r) => a + r.n, 0);
-    return `<h3>${esc(dayName(d))}<small> · ${done.length} quiz${n ? ` · ${ok}/${n}` : ""}</small></h3>${rs.map(r => `
+    // 20/12 (the parent: « pas logique », 5 rows under « 2 quiz »): the count is every row; the score stays the first
+    // attempts' (a redo doesn't count), said as such when the day has redos.
+    const nr = rs.length - done.length, sc = n ? `${ok}/${n}` : "";
+    const head = !nr ? `${rs.length} quiz${sc ? ` · ${sc}` : ""}`
+      : `${rs.length} quiz · ${done.length ? `${done.length} nouveau${done.length > 1 ? "x" : ""}${sc ? ` (${sc})` : ""} · ` : ""}${nr} refait${nr > 1 ? "s" : ""}`;
+    return `<h3>${esc(dayName(d))}<small> · ${head}</small></h3>${rs.map(r => `
       <div class="jrow" data-m="${esc(r.m)}"><span>${esc((SUBJ[r.m] || { name: r.m }).name)} · ${esc(r.title)}<br><small>${r.num ? `n°${esc(r.num)}` : ""}${r.h ? ` · ${esc(r.h)}` : ""}${r.redo ? " · refait" : ""}</small></span>
         <b class="badge ${grade(r)}">${r.ok}/${r.n}</b>${r.miss.length ? `<p class="miss">À revoir : ${r.miss.map(esc).join(", ")}</p>` : ""}${r.fx ? `<p class="miss"><b>Pas validé : corrections pas faites</b></p>` : !r.redo && r.ok < r.n && r.d >= "2026-12-16" ? `<p class="miss">Corrections faites ✓</p>` : ""}${failNote(r, J)}</div>`).join("")}`;
   }).join("");
-  app.innerHTML = `<section class="card" id="journal"><h2 class="chart-h">Ses quiz<span>${nWeek} sur 7 jours</span></h2>
+  app.innerHTML = `<section class="card" id="journal"><h2 class="chart-h">Ses quiz<span>${nWeek} quiz${nRedo ? ` + ${nRedo} refait${nRedo > 1 ? "s" : ""}` : ""} en 7 jours</span></h2>
     ${tabs}${dtabs}${body || `<p class="small">Aucun quiz ${jSubj ? "de " + esc(SUBJ[jSubj] ? SUBJ[jSubj].name : jSubj) + " " : ""}${jDay ? "ce jour-là" : "ces 7 derniers jours"}.</p>`}
     ${more && !jDay ? `<button class="more" id="morej">Voir les jours d'avant</button>` : ""}</section>`;
   const mj = document.getElementById("morej");
