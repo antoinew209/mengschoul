@@ -471,7 +471,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "20/12 21h10";
+const BUILD = "20/12 21h27";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -2783,6 +2783,7 @@ function retryDone() {
   if (f) {  // done: her next quiz opens, and the server notes it (an older server refuses it: dropped, nothing lost)
     store.set("fix-" + quiz.subject.key, "");
     store.set("fixedAt-" + quiz.subject.key, Date.now());  // her holiday row says it today (vacCard)
+    fixedHere.add(quiz.subject.key, f.num, f.qs.length);
     queue("markFixed", [f.folder || quiz.subject.folder, String(f.num), f.qs.length], "fix-" + f.quiz + "-" + Date.now());
     if (QUIZ[f.quiz]) QUIZ[f.quiz].tofix = false;
     (DATA.journal || []).forEach(j => { if (j.m === quiz.subject.key && String(j.num) === String(f.num)) delete j.fx; });
@@ -2816,18 +2817,43 @@ const offline = err => !navigator.onLine || err instanceof TypeError || /fetch|n
 // her correction was thrown away. Such errors are temporary: the write waits and goes again, like offline.
 // (A Google error page instead of JSON counts too.) After 3 days it is dropped, so that nothing blocks the queue for good.
 const tempErr = (err, p) => offline(err) || (Date.now() - ((p && (p.at || parseInt(p.sid, 10))) || Date.now()) < 3 * 864e5 &&
-  /Zeitüberschreitung|Exklusiv|Sperre|lock|time.?out|Limit|überschritten|too many|nicht verfügbar|unavailable|Exceeded|JSON|Unexpected token|SyntaxError/i.test(String(err && err.message)));
+  (/Zeitüberschreitung|Exklusiv|Sperre|lock|time.?out|Limit|überschritten|too many|nicht verfügbar|unavailable|Exceeded|JSON|Unexpected token|SyntaxError/i.test(String(err && err.message))
+  || p && ["saveResult", "markFixed"].includes(opOf(p).fn) && !/forbidden/.test(String(err && err.message))));
 // A correction the server cannot attach yet (her result is not recorded there yet: { ok: false }) waits too, up to 3 days.
 const notYet = (p, r) => p.fn === "markFixed" && r && r.ok === false && Date.now() - (p.at || 0) < 3 * 864e5;
 function queue(fn, args, sid) {
   const p = { sid: sid || Date.now() + "-" + fn, fn, args, at: Date.now() + Math.random() };
   outbox.add(p);
-  if (pendingSave || flushing || outbox.all().length > 1) return flushOutbox();  // keep the order: earlier ones first
+  if (flushing || outbox.all().length > 1) return flushOutbox();  // keep the order: earlier ones first
   run(fn, ...args).then(r => { if (!notYet(p, r)) outbox.done(p); }, err => { if (!tempErr(err, p)) outbox.done(p); });
 }
 const sumScore = sc => [Object.values(sc).reduce((a, x) => a + x[0], 0), Object.values(sc).reduce((a, x) => a + x[1], 0)];
 // What is still waiting is shown as done: a fresh or offline copy of the data must not undo her ticks and results.
+// 20/12 (the parent: Sciences corrected, shown done, then « à faire » again on her way back home): her correction had
+// not reached the server, and a fresh copy of the data brought « pas encore corrigé » back. What she corrected on this
+// phone (7 days) stays corrected here whatever the server says, and is sent again if it is no longer waiting.
+const fixedHere = {
+  all() { try { return (JSON.parse(store.get("fixedq")) || []).filter(x => Date.now() - x.at < 7 * 864e5); } catch (e) { return []; } },
+  add(m, num, n) { store.set("fixedq", JSON.stringify(fixedHere.all().filter(x => !(x.m === m && x.num === String(num))).concat([{ m, num: String(num), n, at: Date.now() }]))); },
+  sent(x) { store.set("fixedq", JSON.stringify(fixedHere.all().map(y => y.m === x.m && y.num === x.num ? { ...y, sent: Date.now() } : y))); },
+};
+function applyFixedHere(d) {
+  const box = outbox.all().map(opOf);
+  fixedHere.all().forEach(x => { const { m, num } = x;
+    const s = d.subjects.find(x => x.key === m); if (!s) return;
+    const js = (d.journal || []).filter(j => j.m === m && String(j.num) === num);
+    // at most every 10 minutes: the server's copy of the data may not show a correction it just received
+    if (js.some(j => j.fx) && Date.now() - (x.sent || x.at) > 6e5 && !box.some(p => p.fn === "markFixed" && p.args[0] === s.folder && String(p.args[1]) === num)) {
+      fixedHere.sent(x);
+      outbox.add({ sid: "fix-" + m + "-" + num + "-" + Date.now(), fn: "markFixed", args: [s.folder, num, x.n || 0], at: Date.now() + Math.random() });
+      setTimeout(() => flushOutbox(), 1000);
+    }
+    js.forEach(j => delete j.fx);
+    s.quizzes.forEach(q => { if (String(q.num) === num) delete q.tofix; });
+  });
+}
 function applyOutbox(d) {
+  applyFixedHere(d);
   outbox.all().map(opOf).forEach(({ fn, args }) => {
     const items = (d.agenda && d.agenda.items) || [];
     if (fn === "toggleAgenda") { const it = items.find(i => i.id === args[0]); if (it) it.done = args[1]; }
@@ -2850,7 +2876,7 @@ function applyOutbox(d) {
 let flushing = false;
 function flushOutbox() {
   const box = outbox.all().map(opOf);
-  if (flushing || pendingSave || linkBad || !box.length) return;
+  if (flushing || linkBad || !box.length) return;  // 20/12: not blocked by a failed result any more (sent with the rest)
   flushing = true;
   let ok = false; const kept = new Set();
   box.reduce((pr, p) => pr.then(() => run(p.fn, ...p.args).then(r => {
