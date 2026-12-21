@@ -305,6 +305,11 @@ input.wrong { border-color: var(--bad); background: var(--bad-bg); }
 .errs { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 16px; }
 .errs s { color: var(--bad); }
 .rec { margin: 0; color: var(--muted); }
+.lvl { margin: 14px 0 4px; padding: 12px; border-radius: 12px; background: var(--chip); }
+.lvl p { margin: 0 0 8px; }
+.lvl p.ok { margin: 0; font-weight: 700; }
+.lvlrow { display: flex; gap: 8px; }
+.lvlrow button { flex: 1; margin: 0; }
 .rec b { color: var(--fg); font-variant-numeric: tabular-nums; }
 .rec.win { color: var(--fg); font-weight: 800; font-size: 18px; }
 .rec .star { color: var(--gold); }
@@ -471,7 +476,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "20/12 21h27";
+const BUILD = "21/12 16h51";
 const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
@@ -2818,9 +2823,9 @@ const offline = err => !navigator.onLine || err instanceof TypeError || /fetch|n
 // (A Google error page instead of JSON counts too.) After 3 days it is dropped, so that nothing blocks the queue for good.
 const tempErr = (err, p) => offline(err) || (Date.now() - ((p && (p.at || parseInt(p.sid, 10))) || Date.now()) < 3 * 864e5 &&
   (/Zeitüberschreitung|Exklusiv|Sperre|lock|time.?out|Limit|überschritten|too many|nicht verfügbar|unavailable|Exceeded|JSON|Unexpected token|SyntaxError/i.test(String(err && err.message))
-  || p && ["saveResult", "markFixed"].includes(opOf(p).fn) && !/forbidden/.test(String(err && err.message))));
+  || p && ["saveResult", "markFixed", "setLevel"].includes(opOf(p).fn) && !/forbidden/.test(String(err && err.message))));
 // A correction the server cannot attach yet (her result is not recorded there yet: { ok: false }) waits too, up to 3 days.
-const notYet = (p, r) => p.fn === "markFixed" && r && r.ok === false && Date.now() - (p.at || 0) < 3 * 864e5;
+const notYet = (p, r) => ["markFixed", "setLevel"].includes(p.fn) && r && r.ok === false && Date.now() - (p.at || 0) < 3 * 864e5;
 function queue(fn, args, sid) {
   const p = { sid: sid || Date.now() + "-" + fn, fn, args, at: Date.now() + Math.random() };
   outbox.add(p);
@@ -2885,7 +2890,7 @@ function flushOutbox() {
     const q = p.fn === "saveResult" && QUIZ && QUIZ[p.args[0].quiz];
     if (q && r.recorded && !q.score) q.score = sumScore(p.args[0].scores);
   }, err => {
-    if (/forbidden/.test(String(err && err.message)) && p.fn !== "markFixed") linkBad = true;  // markFixed: a server not updated yet
+    if (/forbidden/.test(String(err && err.message)) && !["markFixed", "setLevel"].includes(p.fn)) linkBad = true;  // markFixed: a server not updated yet
     if (tempErr(err, p) || linkBad) throw err;  // stop: the rest goes, in order, at the next try
     outbox.done(p);  // refused by the server: it would be refused again
   })), Promise.resolve())
@@ -2963,6 +2968,8 @@ function result() {
   const hits = {};
   answers.forEach(a => { if (a.p) (hits[a.p] = hits[a.p] || []).push(a.ok); });
   markOk(quiz.subject.key, per, !quiz.score || quiz.express ? hits : null);
+  // 21/12 (the parent: « quand elle a une bonne note, 80 % ou plus, propose-lui d'augmenter la difficulté »)
+  const askLvl = !quiz.score && !quiz.express && pct >= .8 && !store.get("lvl-" + quiz.id);
   const first = !quiz.score && !quiz.express, best = first ? bestPct(quiz.subject, quiz.id) : null, r0 = best === null ? 0 : Math.round(best * total);
   const rec = !first ? "" : best === null ? `<p class="rec">Premier score en ${esc(quiz.subject.name)} : c'est ton record à battre.</p>`
     : pct > best + 1e-9 ? `<p class="rec win"><span class="star">★</span> Nouveau record en ${esc(quiz.subject.name)} !</p>`
@@ -2972,6 +2979,7 @@ function result() {
       <p class="score">${n}<small> / ${total}</small></p>
       ${rec}
       <p style="margin:0">${esc(verdict)}</p>
+      ${askLvl ? `<div class="lvl" id="lvl"><p><b>Bravo !</b> Ton prochain quiz ${esc(deName(quiz.subject))} :</p><div class="lvlrow"><button class="sec" data-h="1">Plus difficile</button><button class="sec" data-h="0">Même niveau</button></div></div>` : ""}
       ${fail ? `<p class="small" id="retestmust"><b>Quiz raté (${n}/${total})</b> : tu dois faire un nouveau test ${esc(deName(quiz.subject))} aujourd'hui${errs.length ? ", après tes corrections" : ""}. Il arrive dans quelques minutes.</p>` : ""}
       <div class="themes">${per.map(p => {
         const c = p.ok === p.n ? "var(--ok)" : p.ok / p.n >= .5 ? "var(--gold)" : "var(--bad)";
@@ -2988,10 +2996,16 @@ function result() {
   if (errs.length) document.getElementById("retry").onclick = () => secondChance(quiz, errs.map(e => e.src));
   if (!errs.length) document.getElementById("again").onclick = () => { Z = { quiz, qs: liveQs(quiz), i: 0, answers: [] }; Z.qs.length ? show() : result(); };
   document.getElementById("home").onclick = () => go("");
+  if (askLvl) document.querySelectorAll("#lvl button").forEach(b => b.onclick = () => {
+    const harder = b.dataset.h === "1";
+    store.set("lvl-" + quiz.id, harder ? "1" : "0");
+    queue("setLevel", [quiz.subject.folder, String(quiz.num), harder], "lvl-" + quiz.id + "-" + Date.now());
+    document.getElementById("lvl").innerHTML = `<p class="ok">C'est noté ✓ Ton prochain quiz ${esc(deName(quiz.subject))} sera ${harder ? "un cran plus difficile" : "du même niveau"}.</p>`;
+  });
   // Her mistakes wait on this phone until she has corrected them (fixOf): no other quiz of the subject before that.
   if (errs.length) store.set("fix-" + quiz.subject.key, JSON.stringify({ quiz: quiz.id, num: quiz.num, title: quiz.title, lang: quiz.lang,
     folder: quiz.subject.folder, qs: errs.map(e => e.src.base || e.src) }));
-  const payload = { quiz: quiz.id, matiere: quiz.subject.folder, num: quiz.num, scores: Object.fromEntries(per.map(p => [p.t, [p.ok, p.n]])), texte, pieges: hits, sid: Date.now() + "-" + quiz.id };
+  const payload = { quiz: quiz.id, matiere: quiz.subject.folder, num: quiz.num, scores: Object.fromEntries(per.map(p => [p.t, [p.ok, p.n]])), texte, pieges: hits, sid: Date.now() + "-" + quiz.id, ask: askLvl };
   outbox.add(payload);
   store.set("doneAt-" + quiz.subject.key, Date.now());
   if (ft) store.set("last-" + quiz.subject.key, JSON.stringify({ d: TODAY, num: String(quiz.num), ok: n, n: total, at: Date.now() }));
