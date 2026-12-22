@@ -476,8 +476,9 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "21/12 16h51";
-const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
+const BUILD = "22/12 18h15";
+const luxDay = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
+const TODAY = luxDay();
 
 const KEYS = { de: ["ä","ö","ü","ß"], fr: ["é","è","ê","à","â","ç","ù","î","ô","œ"] };
 const app = document.getElementById("app"), root = document.getElementById("root");
@@ -753,7 +754,7 @@ const inRevision = s => agItems().some(it => it.matiere === s.key && testDays(it
 const revOnly = () => store.get("rev-only") !== "0";
 const homeSubj = s => !revOnly() || (vacOn() ? vacToday(s) : inRevision(s)) || !!fixOf(s) || !!retestOf(s) || !!(nextQuiz(s) && SERIES_T.includes(nextQuiz(s).title));
 function home2() {
-  if (updateReady) { updateReady = false; try { sessionStorage.setItem("upd-at", Date.now()); } catch (e) {} return location.reload(); }
+  if (updateReady || luxDay() !== TODAY) { updateReady = false; try { sessionStorage.setItem("upd-at", Date.now()); } catch (e) {} return location.reload(); }
   setFrame("Aujourd'hui", null, false);
   const exam = agItems().find(it => SUBJ[it.matiere] && testDays(it) >= 0 && testDays(it) <= 1);
   const ALWAYS = ["allemand", "francais", "mathematiques"];
@@ -845,7 +846,7 @@ function home2() {
 }
 function home() {
   if (home2On()) return home2();
-  if (updateReady) { updateReady = false; try { sessionStorage.setItem("upd-at", Date.now()); } catch (e) {} return location.reload(); }
+  if (updateReady || luxDay() !== TODAY) { updateReady = false; try { sessionStorage.setItem("upd-at", Date.now()); } catch (e) {} return location.reload(); }
   setFrame("Tes révisions", null, false);
   const tomorrow = new Date(Date.parse(TODAY + "T12:00:00Z") + 864e5).toISOString().slice(0, 10);
   // The day before and the day of a test, home offers that subject first, plus Allemand, Français and Maths (always on home);
@@ -2901,6 +2902,16 @@ function flushOutbox() {
 setTimeout(flushOutbox, 1500);
 addEventListener("online", flushOutbox);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) flushOutbox(); });
+// 22/12 (the parent: « vers 12h ça montrait tout comme fait »): the phone keeps the app open for days, and TODAY is
+// the day the page was opened: yesterday's six ticks still showed. Another day: the page opens again, at once on home,
+// else on her way back to it (home, home2). Her writes wait in the outbox, nothing is lost.
+function checkDay() {
+  if (document.hidden || luxDay() === TODAY || stack.length || Z && document.getElementById("act")) return;
+  location.reload();
+}
+document.addEventListener("visibilitychange", checkDay);
+addEventListener("pageshow", checkDay);
+setInterval(checkDay, 60000);
 // Pull down from the top to refresh, in the home-screen app (Safari has its own pull-to-refresh).
 (function () {
   const app = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone || window.PTR_TEST;
