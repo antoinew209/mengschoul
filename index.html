@@ -488,7 +488,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "23/12 14h21";
+const BUILD = "23/12 16h33";
 const luxDay = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 const TODAY = luxDay();
 
@@ -1961,6 +1961,19 @@ const suiviLink = () => DATA.journal ? `<button class="more" id="suivilnk" data-
 const failNote = (r, J) => r.redo || !r.n || r.ok * 2 > r.n || r.d < "2026-12-17" ? ""
   : J.some(x => x.d === r.d && x.m === r.m && !x.redo && (x.h || "") > (r.h || "")) ? `<p class="miss">Raté : nouveau test fait ✓</p>`
   : `<p class="miss"><b>Raté : nouveau test ${r.d === TODAY ? "à faire aujourd'hui" : "pas fait ce jour-là"}</b></p>`;
+// 23/12 (the parent: « analyse ses réponses systématiquement »): DATA.faibles (Code.gs analyse_), read again by the
+// server at each result = [{ m, t, ok, n, err: [{ d, q, rep, juste }] }]. The 3 weakest, then the rest on demand.
+let allWeak = false;
+function weakCard() {
+  if (!DATA.faibles) return "";
+  const W = DATA.faibles.filter(w => SUBJ[w.m] && (!jSubj || w.m === jSubj)).sort((a, b) => a.ok / a.n - b.ok / b.n || b.n - a.n);
+  const xs = allWeak ? W : W.slice(0, 3);
+  return `<section class="card" id="faibles"><h2 class="chart-h">À renforcer<span>${W.length} notion${W.length > 1 ? "s" : ""}</span></h2>
+    <p class="small">${W.length ? "Moins de 75 % de bonnes réponses sur les dernières questions. Recalculé après chaque quiz ; ses prochains quiz insistent dessus." : "Aucune notion fragile en ce moment."}</p>
+    ${xs.map(w => `<div class="jrow" data-m="${esc(w.m)}"><span>${esc(SUBJ[w.m].name)} · ${esc(w.t)}</span><b class="badge ${w.ok * 2 < w.n ? "low" : "mid"}">${w.ok}/${w.n}</b>${w.err.slice(0, 1).map(e => `
+      <p class="miss">${esc(e.q)}<br>Elle : « ${esc(e.rep || "rien")} » · Juste : « ${esc(e.juste)} »</p>`).join("")}</div>`).join("")}
+    ${W.length > xs.length ? `<button class="more" id="moref">Voir les ${W.length - xs.length} autres</button>` : ""}</section>`;
+}
 function suiviView() {
   setFrame("Suivi parent", null, true);
   const J0 = DATA.journal || [], J = jSubj ? J0.filter(r => r.m === jSubj) : J0;
@@ -1991,9 +2004,11 @@ function suiviView() {
       <div class="jrow" data-m="${esc(r.m)}"><span>${esc((SUBJ[r.m] || { name: r.m }).name)} · ${esc(r.title)}<br><small>${r.num ? `n°${esc(r.num)}` : ""}${r.h ? ` · ${esc(r.h)}` : ""}${r.redo ? " · refait" : ""}</small></span>
         <b class="badge ${grade(r)}">${r.ok}/${r.n}</b>${r.miss.length ? `<p class="miss">À revoir : ${r.miss.map(esc).join(", ")}</p>` : ""}${r.fx ? `<p class="miss"><b>Pas validé : corrections pas faites</b></p>` : !r.redo && r.ok < r.n && r.d >= "2026-12-16" ? `<p class="miss">Corrections faites ✓</p>` : ""}${failNote(r, J)}</div>`).join("")}`;
   }).join("");
-  app.innerHTML = `<section class="card" id="journal"><h2 class="chart-h">Ses quiz<span>${nWeek} quiz${nRedo ? ` + ${nRedo} refait${nRedo > 1 ? "s" : ""}` : ""} en 7 jours</span></h2>
+  app.innerHTML = `${weakCard()}<section class="card" id="journal"><h2 class="chart-h">Ses quiz<span>${nWeek} quiz${nRedo ? ` + ${nRedo} refait${nRedo > 1 ? "s" : ""}` : ""} en 7 jours</span></h2>
     ${tabs}${dtabs}${body || `<p class="small">Aucun quiz ${jSubj ? "de " + esc(SUBJ[jSubj] ? SUBJ[jSubj].name : jSubj) + " " : ""}${jDay ? "ce jour-là" : "ces 7 derniers jours"}.</p>`}
     ${more && !jDay ? `<button class="more" id="morej">Voir les jours d'avant</button>` : ""}</section>`;
+  const mf = document.getElementById("moref");
+  if (mf) mf.onclick = () => { allWeak = true; suiviView(); };
   const mj = document.getElementById("morej");
   if (mj) mj.onclick = () => { allJournal = true; suiviView(); };
   app.querySelectorAll("#jfilt button").forEach(b => b.onclick = () => { jSubj = b.dataset.js; suiviView(); });
