@@ -209,6 +209,9 @@ body.hasnav .wrap { flex: 1 0 auto; width: 100%; box-sizing: border-box; padding
 .qtab th, .qtab td { border: 1.5px solid var(--line); padding: 8px 14px; text-align: center; white-space: nowrap; }
 .qtab th { background: var(--chip); font-size: 15px; }
 .qtab .qm { color: var(--accent); font-size: 20px; }
+.qtab.vb { width: 100%; font-size: 15px; letter-spacing: -.2px; }
+.qtab.vb th, .qtab.vb td { padding: 8px 2px; }
+.qtab.vb th { font-size: 13px; }
 .fbody table { border-collapse: collapse; width: 100%; font-size: 15px; font-variant-numeric: tabular-nums; }
 .fbody th { text-align: left; background: var(--chip); padding: 5px 8px; white-space: nowrap; }
 .fbody td { padding: 5px 8px; border-top: 1px solid var(--line); white-space: nowrap; }
@@ -488,7 +491,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "23/12 16h33";
+const BUILD = "23/12 18h45";
 const luxDay = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 const TODAY = luxDay();
 
@@ -552,6 +555,7 @@ function render() {
   if (t === "scan") return scanSubject();
   if (t === "progres") return progress();
   if (t === "suivi") return suiviView();
+  if (t === "verbes") return verbesStart();
   if (t === "methode") return methodeView();
   if (t === "agenda") return agendaView();
   if (t === "ajout") return addTestView();
@@ -830,7 +834,7 @@ function home2() {
       ${fx ? `<button class="sec" data-go="fix-${s.key}">Corriger ${fixN(fx)} du quiz n°${esc(fx.num)}</button>` : q ? `<button class="sec" data-go="q-${q.id}">Faire le quiz n°${esc(q.num)}</button>` : late ? `<button class="sec" data-go="q-${late.id}">Refaire le quiz n°${esc(late.num)}</button>` : ""}</section>`;
   };
   app.innerHTML = `${linkCard()}${askCard()}${coursCard()}${pushCard()}
-    ${tests.filter(it => !vacOn() || it.date).map(stripOf).join("")}${vacCard()}
+    ${tests.filter(it => !vacOn() || it.date).map(stripOf).join("")}${vacCard()}${verbesCard()}
     ${scansWaiting ? `<p class="small" id="scanwait">${scansWaiting > 1 ? `${scansWaiting} scans en attente` : "1 scan en attente"} d'envoi : ${scansWaiting > 1 ? "ils partiront" : "il partira"} dès que tu auras du réseau.</p>` : ""}
     ${due.length || extra.length ? `<section class="card mission"><div class="dayhead"><h2>${allDone && !DATA.subjects.some(s => homeSubj(s) && retestOf(s)) ? "Bravo !" : "Ta prochaine étape"}</h2>${due.length ? `<span class="small" id="dayn">${doneN}/${due.length} faites${dayQ() ? ` · ${dayQ()} questions aujourd'hui` : ""}</span>` : ""}</div>
       ${due.length ? `<div class="dayprog" aria-hidden="true"><div style="width:${Math.round(doneN / due.length * 100)}%"></div></div>` : ""}
@@ -1403,7 +1407,7 @@ function subjectView(s) {
 function tabHtml(t) {
   if (!t || !Array.isArray(t.r) || !t.r.length) return "";
   const cell = x => esc(String(x == null ? "" : x)).replace(/\?/g, '<b class="qm">?</b>');
-  return `<div class="tscroll"><table class="qtab">${t.h ? `<tr>${t.h.map(x => `<th>${esc(x)}</th>`).join("")}</tr>` : ""}${t.r.map(r => `<tr>${r.map(x => `<td>${cell(x)}</td>`).join("")}</tr>`).join("")}</table></div>`;
+  return `<div class="tscroll"><table class="qtab${t.vb ? " vb" : ""}">${t.h ? `<tr>${t.h.map(x => `<th>${esc(x)}</th>`).join("")}</tr>` : ""}${t.r.map(r => `<tr>${r.map(x => `<td>${cell(x)}</td>`).join("")}</tr>`).join("")}</table></div>`;
 }
 function figSvg(f) {
   const P = f && f.pts || {}, ids = Object.keys(P).filter(k => Array.isArray(P[k]) && P[k].length === 2 && isFinite(P[k][0]) && isFinite(P[k][1]));
@@ -1947,6 +1951,244 @@ function methodeView() {
       <li><b>Corrige tes erreurs</b>, puis <b>refais ce qui est en rouge</b>.</li></ol>
   </section>`;
 }
+// ---------- Verbes du jour ----------
+// 23/12 (the parent: « pour les verbes elle est très faible, donc stimule-la encore plus », allemand et français): ten
+// verbs a day, about 5 minutes, made on the phone (no cloud run). Each verb has a box (0-5): right on the first try =
+// one box up and later in time, wrong = back to box 0, tomorrow. « Su » = box 3, three different days right in a row.
+// A missed one comes back in the same session until it is right. Only verbs of her fiches or of her mistakes.
+// German: infinitive|French|Präteritum (er)|Partizip II|S(tark) W(eak) G(emischt) -(not asked)|s = sein|du, er at present when the vowel moves
+const VDE = `sprechen|parler|sprach|gesprochen|S||sprichst,spricht
+machen|faire|machte|gemacht|W
+sein|être|war|gewesen|-|s
+stechen|piquer|stach|gestochen|S||stichst,sticht
+haben|avoir|hatte|gehabt|-
+gehen|aller à pied|ging|gegangen|S|s
+kaufen|acheter|kaufte|gekauft|W
+fahren|aller en véhicule|fuhr|gefahren|S|s|fährst,fährt
+bringen|apporter|brachte|gebracht|G
+kommen|venir|kam|gekommen|S|s
+spielen|jouer|spielte|gespielt|W
+messen|mesurer|maß|gemessen|S||misst,misst
+werden|devenir|wurde|geworden|-|s|wirst,wird
+kennen|connaître|kannte|gekannt|G
+geben|donner|gab|gegeben|S||gibst,gibt
+sitzen|être assis|saß|gesessen|S
+setzen|poser, asseoir|setzte|gesetzt|W
+liegen|être couché|lag|gelegen|S
+legen|poser à plat|legte|gelegt|W
+sehen|voir|sah|gesehen|S||siehst,sieht
+denken|penser|dachte|gedacht|G
+erschrecken|avoir peur|erschrak|erschrocken|S|s|erschrickst,erschrickt
+nehmen|prendre|nahm|genommen|S||nimmst,nimmt
+melden|signaler|meldete|gemeldet|W
+bleiben|rester|blieb|geblieben|S|s
+laufen|courir|lief|gelaufen|S|s|läufst,läuft
+wissen|savoir|wusste|gewusst|G||weißt,weiß
+essen|manger|aß|gegessen|S||isst,isst
+helfen|aider|half|geholfen|S||hilfst,hilft
+sagen|dire|sagte|gesagt|W
+lesen|lire|las|gelesen|S||liest,liest
+finden|trouver|fand|gefunden|S
+stehen|être debout|stand|gestanden|S
+nennen|nommer|nannte|genannt|G
+schreiben|écrire|schrieb|geschrieben|S
+fliegen|voler (dans l'air)|flog|geflogen|S|s
+trinken|boire|trank|getrunken|S
+fragen|demander|fragte|gefragt|W
+schlafen|dormir|schlief|geschlafen|S||schläfst,schläft
+tragen|porter|trug|getragen|S||trägst,trägt
+treffen|rencontrer|traf|getroffen|S||triffst,trifft
+mögen|bien aimer|mochte|gemocht|G||magst,mag
+beten|prier|betete|gebetet|W
+bitten|demander poliment|bat|gebeten|S
+beginnen|commencer|begann|begonnen|S
+gewinnen|gagner|gewann|gewonnen|S
+rennen|courir vite|rannte|gerannt|G|s
+singen|chanter|sang|gesungen|S
+springen|sauter|sprang|gesprungen|S|s
+schwimmen|nager|schwamm|geschwommen|S|s
+wohnen|habiter|wohnte|gewohnt|W
+rufen|appeler|rief|gerufen|S
+heißen|s'appeler|hieß|geheißen|S
+schließen|fermer|schloss|geschlossen|S
+schneiden|couper|schnitt|geschnitten|S
+steigen|monter|stieg|gestiegen|S|s
+reiten|monter à cheval|ritt|geritten|S|s
+ziehen|tirer|zog|gezogen|S
+waschen|laver|wusch|gewaschen|S||wäschst,wäscht
+tun|faire|tat|getan|-
+warten|attendre|wartete|gewartet|W
+arbeiten|travailler|arbeitete|gearbeitet|W
+reisen|voyager|reiste|gereist|W|s
+lernen|apprendre|lernte|gelernt|W
+empfehlen|recommander|empfahl|empfohlen|S||empfiehlst,empfiehlt
+fechten|faire de l'escrime|focht|gefochten|S||fichtst,ficht
+sterben|mourir|starb|gestorben|S|s|stirbst,stirbt
+wachsen|grandir|wuchs|gewachsen|S|s|wächst,wächst`.split("\n").map(l => { const [v, fr, p, z, k, a, pr] = l.split("|"); return { l: "de", v, fr, p, z, k, aux: a === "s" ? "ist" : "hat", pr: pr ? pr.split(",") : null }; });
+const VFR = "avoir ramer être finir entrer réussir arriver remplir jouer choisir parler grandir chanter obéir marcher réfléchir regarder bondir manger tomber commencer rougir lancer crier nager applaudir".split(" ").map(v => ({ l: "fr", v }));
+const VERBS = VDE.concat(VFR), VKEY = Object.fromEntries(VERBS.map(x => [x.l + "|" + x.v, x]));
+const VGAP = [1, 1, 3, 7, 14, 30], VSU = 3, VN = { de: 7, fr: 3 }, VNEW = { de: 4, fr: 2 };
+const VKIND = { S: "fort (stark)", W: "faible (schwach)", G: "mixte (gemischt)" };
+const deStem = v => v === "tun" ? "tu" : v.replace(/en$/, "");
+// Every accepted form, the usual one first.
+function dePrat(x, who) {
+  const p = x.p;
+  if (who === "er" || who === "ich") return [p];
+  if (/e$/.test(p)) return [p + { du: "st", ihr: "t", wir: "n" }[who]];  // machte, kannte, wurde
+  if (who === "wir") return [p + "en"];
+  if (/[dt]$/.test(p)) return who === "du" ? [p + "est", p + "st"] : [p + "et"];
+  if (/(s|ß)$/.test(p)) return who === "du" ? [p + "t", p + "est"] : [p + "t", p + "et"];
+  return [p + (who === "du" ? "st" : "t")];
+}
+const FR_WHO = ["je", "tu", "il", "nous", "vous", "ils"];
+function frForm(v, tense, who) {
+  const k = FR_WHO.indexOf(who);
+  if (tense === "C") return ({ avoir: "aur", être: "ser" }[v] || v) + ["ais", "ais", "ait", "ions", "iez", "aient"][k];
+  if (v === "avoir") return ["eus", "eus", "eut", "eûmes", "eûtes", "eurent"][k];
+  if (v === "être") return ["fus", "fus", "fut", "fûmes", "fûtes", "furent"][k];
+  if (/ir$/.test(v)) return v.slice(0, -2) + ["is", "is", "it", "îmes", "îtes", "irent"][k];
+  let s = v.slice(0, -2);
+  if (k < 5) s = s.replace(/g$/, "ge").replace(/c$/, "ç");  // before a: mangea, lança
+  return s + ["ai", "as", "a", "âmes", "âtes", "èrent"][k];
+}
+// Kinds. German: P Präteritum er, T strong/weak/mixed, Z Perfekt er, D/I Präteritum du/ihr, V present du/er,
+// K indirect speech (Konjunktiv I), F Futur II. French: S passé simple, C conditionnel. `w` = the person.
+function verbQ(key, kind, who) {
+  const x = VKEY[key]; if (!x) return null;
+  if (x.l === "fr") {
+    const a = frForm(x.v, kind, who), ps = kind === "S", er = /er$/.test(x.v), hat = ps && (who === "nous" || who === "vous");
+    return { key, kind, who, sj: "francais", lang: "fr", type: "text", t: ps ? "Passé simple" : "Conditionnel présent",
+      q: `${ps ? "Passé simple" : "Conditionnel présent"} : ${who} ___ (${x.v})`, a: [a],
+      r: `${who} ${a}. ` + (!ps ? "Conditionnel = le radical du futur + les terminaisons de l'imparfait : -ais, -ait, -ions, -iez, -aient." : er ? "Verbes en -er : -ai, -as, -a, -âmes, -âtes, -èrent." : x.v === "avoir" ? "Avoir : eus, eus, eut, eûmes, eûtes, eurent." : x.v === "être" ? "Être : fus, fus, fut, fûmes, fûtes, furent." : "Verbes en -ir : -is, -is, -it, -îmes, -îtes, -irent."),
+      why: g => { const n = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        if (n(g) === n(a)) return hat ? "C'est presque ça : avec nous et vous, le passé simple prend un accent circonflexe." : "C'est presque ça : regarde l'accent.";
+        if (ps && FR_WHO.some(w => frForm(x.v, "S", w) === g)) return `C'est bien le passé simple, mais pas avec « ${who} ».`;
+        if (ps && FR_WHO.some(w => frForm(x.v, "C", w) === g)) return "C'est le conditionnel, pas le passé simple.";
+        if (ps && who === "ils" && er && /irent$/.test(g)) return "-irent, c'est pour les verbes en -ir. En -er, c'est -èrent.";
+        return ""; } };
+  }
+  const forms = `${x.v} – ${x.p} – ${x.aux} ${x.z}`, full = `${forms}${VKIND[x.k] ? ` · verbe ${VKIND[x.k]}` : ""}`, name = `${x.v} = ${x.fr}`;
+  const weak = deStem(x.v) + (/[dt]$/.test(deStem(x.v)) ? "ete" : "te");
+  const base = { key, kind, who, sj: "allemand", lang: "de", type: "text", t: "Stammformen", r: full };
+  const nz = s => s.replace(/ß/g, "ss"), near = (g, as) => as.some(a => nz(a) === nz(g)) ? "C'est presque ça : regarde ss ou ß. ß après une voyelle longue, ss après une voyelle courte." : "";
+  const noWeak = g => x.k === "S" && g.replace(/(st|t|n)$/, "").startsWith(weak.slice(0, -1)) && weak !== x.p ? `Tu as ajouté -te comme pour un verbe faible, mais ${x.v} est fort : la voyelle change, sans -te.` : "";
+  if (kind === "T") return { ...base, type: "qcm", q: `${name} : stark, schwach oder gemischt? (fort, faible ou mixte ?)`, o: ["stark (fort)", "schwach (faible)", "gemischt (mixte)"], a: "SWG".indexOf(x.k),
+    e: { S: `La voyelle change et il n'y a pas de -te : ${x.p}.`, W: `La voyelle ne change pas et on ajoute -te : ${x.p}.`, G: `La voyelle change et on ajoute quand même -te : ${x.p}.` }[x.k] };
+  if (kind === "Z") { const a = [`${x.aux} ${x.z}`]; return { ...base, q: `Perfekt : er ___ (${name})`, h: "2 mots : hat ou ist, puis le participe", a,
+    why: g => { const [h, ...z] = g.split(" "), other = x.aux === "ist" ? "hat" : "ist";
+      if (h === other && z.join(" ") === x.z) return x.aux === "ist" ? "Le participe est juste, mais ce verbe prend sein : on se déplace, ou on change d'état." : "Le participe est juste, mais ce verbe prend haben.";
+      if (g === x.z) return `Il manque ${x.aux} devant le participe.`;
+      if (h === x.aux) return x.k === "W" ? "Verbe faible : le participe se forme avec ge- et -t." : x.k === "S" ? "Verbe fort : le participe finit en -en, et la voyelle peut changer." : "";
+      return near(g, a); } }; }
+  if (kind === "V") { const a = [x.pr[who === "du" ? 0 : 1]]; return { ...base, t: "Verbes forts", q: `Präsens : ${who} ___ (${name})`, a, r: `${who} ${a[0]}. Au présent, la voyelle change avec du et er. ${full}`,
+    why: g => g === deStem(x.v) + (who === "du" ? "st" : "t") ? "Au présent, la voyelle de ce verbe change avec du et er." : near(g, a) }; }
+  if (kind === "K") { const a = [x.v === "sein" ? "sei" : deStem(x.v) + "e"]; return { ...base, t: "Indirekte Rede", q: `Indirekte Rede : Er sagt, er ___ … (${name})`, h: "Konjunktiv I : on rapporte ses paroles", a,
+    r: x.v === "sein" ? "Er sagt, er sei … : sein fait sei." : `Er sagt, er ${a[0]} … : le radical de l'infinitif + -e.`,
+    why: g => g === x.p ? "C'est le Präteritum. Pour rapporter ses paroles : le radical de l'infinitif + -e." : g === (x.pr ? x.pr[1] : deStem(x.v) + "t") || (x.v === "sein" && g === "ist") || (x.v === "haben" && g === "hat") ? "C'est le présent normal. Pour rapporter ses paroles, on met le Konjunktiv I." : "" }; }
+  if (kind === "F") { const i = x.aux === "ist" ? "sein" : "haben", a = [`${x.z} ${i}`]; return { ...base, t: "Futur et temps", q: `Futur II : er wird ___ (${name})`, h: "2 mots : le participe, puis haben ou sein", a,
+    r: `er wird ${a[0]}. Futur II = werden + participe + haben ou sein : ce sera déjà fini. ${full}`, why: g => g === x.v ? "Ça, c'est le Futur I. Au Futur II, l'action sera déjà finie : participe + haben ou sein." : near(g, a) }; }
+  const a = dePrat(x, who), ends = who === "du" ? "Avec du, le verbe finit toujours par -st." : who === "ihr" ? "Avec ihr, le verbe finit toujours par -t." : "";
+  return { ...base, t: who === "er" ? "Stammformen" : "Prétérit", q: `Präteritum : ${who} ___ (${name})`, a, r: (who === "er" ? "" : `${who} ${a[0]}. ${ends} `) + full,
+    tab: who === "er" ? { vb: true, h: ["Infinitiv", "Präteritum", "Partizip II"], r: [[x.v, "?", x.z]] } : undefined,
+    why: g => g === x.p ? ends : g === x.z ? "C'est le participe (Partizip II), pas le Präteritum." : noWeak(g) || near(g, a) };
+}
+// What this phone knows, joined with the server's copy (her two devices): for each verb the latest answer wins.
+const vLoad = () => { try { return JSON.parse(store.get("verbes")) || {}; } catch (e) { return {}; } };
+function vState() {
+  const me = vLoad(), srv = DATA.verbes || {}, items = { ...(srv.items || {}) };
+  Object.entries(me.items || {}).forEach(([k, v]) => { if (!items[k] || v.at > items[k].at) items[k] = v; });
+  const ids = new Set((me.sess || []).map(s => s.id));
+  return { items, sess: (me.sess || []).concat((srv.sess || []).filter(s => !ids.has(s.id))).sort((a, b) => a.id < b.id ? 1 : -1), run: me.run && me.run.day === TODAY ? me.run : null };
+}
+const vSave = st => store.set("verbes", JSON.stringify({ items: st.items, sess: st.sess.slice(0, 60), run: st.run }));
+const vSu = st => VERBS.filter(x => (st.items[x.l + "|" + x.v] || {}).b >= VSU).length;
+const vRest = d => vacOn() && d >= VAC.from && d <= VAC.to && !(VAC.day[d] || []).length;  // a rest day of the holidays: not asked
+function vStreak(st) {
+  const days = new Set(st.sess.map(s => s.d)); let n = days.has(TODAY) ? 1 : 0;
+  for (let d = plusDays(TODAY, -1), k = 0; k < 400; k++, d = plusDays(d, -1)) if (days.has(d)) n++; else if (!vRest(d)) break;
+  return n;
+}
+const pick = xs => xs[Math.floor(Math.random() * xs.length)];
+function vAsk(key, it) {
+  const x = VKEY[key], b = it ? it.b : 0;
+  if (x.l === "fr") { const c = b === 1 || b > 2 && Math.random() < .5; return [key, c ? "C" : "S", pick(c ? ["il", "nous", "vous", "ils"] : ["il", "nous", "vous", "ils", "ils"])]; }
+  const T = x.k === "-" ? [] : ["T"], V = x.pr ? ["V"] : [];
+  const kind = pick(b === 0 ? ["P", "P", ...T] : b === 1 ? ["Z", "Z", "P"] : b === 2 ? ["D", "I", ...V] : ["K", "F", "D", "I", "Z", "P", ...V]);
+  return kind === "D" ? [key, "P", "du"] : kind === "I" ? [key, "P", "ihr"] : kind === "V" ? [key, "V", pick(["du", "er"])] : [key, kind, "er"];
+}
+// Ten verbs: those due, weakest first, a few new ones, else the weakest not seen today.
+function vPick(st) {
+  const out = [];
+  ["de", "fr"].forEach(l => {
+    const all = VERBS.filter(x => x.l === l).map(x => l + "|" + x.v), it = k => st.items[k];
+    const seen = all.filter(it).sort((a, b) => it(a).b - it(b).b || (it(a).d < it(b).d ? -1 : 1)), today = k => luxDayOf(it(k).at) === TODAY;
+    const due = seen.filter(k => it(k).d <= TODAY && !today(k)), fresh = all.filter(k => !it(k)), first = !seen.length;
+    const ks = due.slice(0, VN[l] - (first ? 0 : Math.min(1, fresh.length)));
+    ks.push(...fresh.slice(0, first ? VN[l] : Math.min(VNEW[l], VN[l] - ks.length)));
+    seen.filter(k => !ks.includes(k)).sort((a, b) => today(a) - today(b)).forEach(k => { if (ks.length < VN[l]) ks.push(k); });
+    fresh.forEach(k => { if (ks.length < VN[l] && !ks.includes(k)) ks.push(k); });
+    out.push(...shuffle(ks.map(k => vAsk(k, it(k)))));
+  });
+  // Indirect speech is her weakest point: one question a day, on a verb already met or a very common one.
+  const k = out.findIndex(q => q[0].startsWith("de|") && ((st.items[q[0]] || {}).b >= 1 || ["de|haben", "de|sein", "de|gehen", "de|kommen"].includes(q[0])));
+  if (k >= 0 && !out.some(q => q[1] === "K")) out[k] = [out[k][0], "K", "er"];
+  return out;
+}
+const luxDayOf = t => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Luxembourg" });
+function verbesStart() {
+  const st = vState();
+  if (!st.run) { st.run = { day: TODAY, id: new Date().toISOString() + Math.random().toString(36).slice(2, 6), qs: vPick(st), n: 0, i: 0, ok: 0, err: [] }; st.run.n = st.run.qs.length; vSave(st); }
+  Z = { quiz: { id: "verbes", title: "Verbes du jour", lang: "de", subject: SUBJ.allemand, questions: [] }, vj: st.run.n, qs: st.run.qs.map(a => { const q = verbQ(...a); return q.type === "qcm" ? variant(q) : q; }), i: st.run.i, answers: [] };
+  setFrame("Verbes du jour", "allemand", true);
+  Z.i < Z.qs.length ? show() : verbesDone();
+}
+// Each answer is kept at once: a call or a closed app loses nothing, she goes on where she was.
+function verbAnswer(q, ok, given, right) {
+  const st = vState(), r = st.run; if (!r) return;
+  const first = Z.i < r.n, it = st.items[q.key] || { b: 0, n: 0, k: 0 };
+  if (first) {
+    const again = it.at && luxDayOf(it.at) === TODAY;  // seen twice the same day: no second step up
+    const b = ok ? (again ? it.b : Math.min(it.b + 1, 5)) : 0;
+    st.items[q.key] = { b, d: plusDays(TODAY, VGAP[b]), at: new Date().toISOString(), n: it.n + 1, k: it.k + (ok ? 0 : 1) };
+    if (ok) r.ok++; else r.err.push({ v: q.key, q: q.q, rep: String(given).slice(0, 40), juste: right });
+  }
+  if (!ok) { r.qs.push([q.key, q.kind, q.who]); Z.qs.push(q.type === "qcm" ? variant(verbQ(q.key, q.kind, q.who)) : q); }
+  r.i = Z.i + 1; vSave(st);
+}
+function verbesDone() {
+  const st = vState(), r = st.run; if (!r) return go("");
+  const s = { id: r.id, d: TODAY, ok: r.ok, n: r.n, err: r.err }, srv = (DATA.verbes || {}).items || {};
+  st.run = null; st.sess = [s].concat(st.sess); vSave(st);
+  const items = {}; Object.keys(st.items).forEach(k => { if (!srv[k] || st.items[k].at > srv[k].at) items[k] = st.items[k]; });
+  queue("saveVerbes", [{ sess: s, items }], "verbes-" + r.id);
+  const n = vStreak(st), su = vSu(st);
+  count.textContent = "Terminé"; fitTitle();
+  app.innerHTML = `<section class="card" id="vfin"><p class="score">${s.ok}<small> / ${s.n}</small></p>
+    <p class="rec win"><span class="star">★</span> ${n > 1 ? `${n} jours de suite` : "Premier jour : reviens demain pour faire une série"}</p>
+    <p style="margin:0">${s.err.length ? `Tu as rattrapé ${s.err.length > 1 ? `tes ${s.err.length} erreurs` : "ton erreur"}. ${s.err.length > 1 ? "Ces verbes reviennent" : "Ce verbe revient"} demain :` : "Aucune erreur, bravo !"}</p>
+    ${s.err.length ? `<ul class="muted" style="margin:0;padding-left:20px">${s.err.map(e => `<li>${esc(e.v.startsWith("de|") && VKEY[e.v] ? `${VKEY[e.v].v} – ${VKEY[e.v].p} – ${VKEY[e.v].aux} ${VKEY[e.v].z}` : e.q.replace("___", e.juste))}</li>`).join("")}</ul>` : ""}
+    <p class="small"><b>${su} verbe${su > 1 ? "s" : ""} su${su > 1 ? "s" : ""}</b> sur ${VERBS.length}. Un verbe est su quand tu le réussis 3 jours différents.</p></section>
+    <button class="main" id="home">Retour à tes révisions</button>`;
+  document.getElementById("home").onclick = () => go("");
+}
+function verbesCard() {
+  if (!SUBJ.allemand || !SUBJ.francais) return "";
+  const st = vState(), done = st.sess.filter(s => s.d === TODAY), n = vStreak(st), su = vSu(st), run = st.run && st.run.i > 0;
+  return `<section class="card" id="verbes"><div class="dayhead"><h2>Verbes du jour</h2>${n ? `<span class="small">${n} jour${n > 1 ? "s" : ""} de suite</span>` : ""}</div>
+    <div class="dayprog" aria-hidden="true"><div style="width:${Math.round(su / VERBS.length * 100)}%"></div></div>
+    <p class="small">${done.length ? `Fait aujourd'hui ✓ ${done[0].ok}/${done[0].n} · ` : ""}${su} verbe${su > 1 ? "s" : ""} su${su > 1 ? "s" : ""} sur ${VERBS.length}${!done.length ? vRest(TODAY) ? " · jour de repos : seulement si tu veux" : " · allemand et français, environ 5 minutes" : ""}</p>
+    <button class="${done.length ? "more" : "sec"}" data-go="verbes">${run ? "Continuer tes verbes" : done.length ? "Encore 10 verbes, si tu veux ›" : "Faire mes 10 verbes"}</button></section>`;
+}
+// « Suivi parent »: her sessions of the week and the verbs that resist.
+function verbesSuivi() {
+  const st = vState(); if (!st.sess.length || jSubj && !["allemand", "francais"].includes(jSubj)) return "";
+  const l = jSubj === "allemand" ? "de" : jSubj === "francais" ? "fr" : "", from = dayShift(TODAY, -6), wk = st.sess.filter(s => s.d >= from), days = new Set(wk.map(s => s.d)).size;
+  const hard = Object.entries(st.items).filter(([k, x]) => VKEY[k] && x.k && x.b < 2 && (!l || k.startsWith(l))).sort((a, b) => b[1].k - a[1].k || a[1].b - b[1].b).slice(0, 5);
+  const last = k => { for (const s of st.sess) { const e = (s.err || []).find(e => e.v === k); if (e) return e; } return null; };
+  return `<section class="card" id="vsuivi"><h2 class="chart-h">Verbes du jour<span>${days} jour${days > 1 ? "s" : ""} sur 7</span></h2>
+    <p class="small"><b>${vSu(st)} verbe${vSu(st) > 1 ? "s" : ""} su${vSu(st) > 1 ? "s" : ""}</b> sur ${VERBS.length}. ${wk.length ? `Dernières séances : ${wk.slice(0, 5).map(s => `${s.d === TODAY ? "aujourd'hui" : s.d.slice(8) + "/" + s.d.slice(5, 7)} ${s.ok}/${s.n}`).join(", ")}.` : "Aucune séance cette semaine."}</p>
+    ${hard.map(([k, x]) => { const e = last(k); return `<div class="jrow"><span>${esc(k.slice(3))}</span><b class="badge low">${x.k} erreur${x.k > 1 ? "s" : ""}</b>${e ? `<p class="miss">${esc(e.q)}<br>Elle : « ${esc(e.rep)} » · Juste : « ${esc(e.juste)} »</p>` : ""}</div>`; }).join("")}</section>`;
+}
 // « Suivi parent » (12/12, the parent: « ce soir elle a fait 3 quiz mais je ne sais pas en quoi ni quelles notes »,
 // « depuis l'application », « page suivi parents »): its own page, opened from Progrès. DATA.journal (Code.gs
 // journal_) = [{ d, h, m, num, title, ok, n, redo, miss }], newest first, 35 days; 7 days shown, the rest behind
@@ -2004,7 +2246,7 @@ function suiviView() {
       <div class="jrow" data-m="${esc(r.m)}"><span>${esc((SUBJ[r.m] || { name: r.m }).name)} · ${esc(r.title)}<br><small>${r.num ? `n°${esc(r.num)}` : ""}${r.h ? ` · ${esc(r.h)}` : ""}${r.redo ? " · refait" : ""}</small></span>
         <b class="badge ${grade(r)}">${r.ok}/${r.n}</b>${r.miss.length ? `<p class="miss">À revoir : ${r.miss.map(esc).join(", ")}</p>` : ""}${r.fx ? `<p class="miss"><b>Pas validé : corrections pas faites</b></p>` : !r.redo && r.ok < r.n && r.d >= "2026-12-16" ? `<p class="miss">Corrections faites ✓</p>` : ""}${failNote(r, J)}</div>`).join("")}`;
   }).join("");
-  app.innerHTML = `${weakCard()}<section class="card" id="journal"><h2 class="chart-h">Ses quiz<span>${nWeek} quiz${nRedo ? ` + ${nRedo} refait${nRedo > 1 ? "s" : ""}` : ""} en 7 jours</span></h2>
+  app.innerHTML = `${weakCard()}${verbesSuivi()}<section class="card" id="journal"><h2 class="chart-h">Ses quiz<span>${nWeek} quiz${nRedo ? ` + ${nRedo} refait${nRedo > 1 ? "s" : ""}` : ""} en 7 jours</span></h2>
     ${tabs}${dtabs}${body || `<p class="small">Aucun quiz ${jSubj ? "de " + esc(SUBJ[jSubj] ? SUBJ[jSubj].name : jSubj) + " " : ""}${jDay ? "ce jour-là" : "ces 7 derniers jours"}.</p>`}
     ${more && !jDay ? `<button class="more" id="morej">Voir les jours d'avant</button>` : ""}</section>`;
   const mf = document.getElementById("moref");
@@ -2344,6 +2586,7 @@ function toNum(s) {
 function whyWrong(q, given, lang) {
   if (q.type === "qcm") return (q.w && q.w[Z.chosen]) || q.e || "";
   if (EXO[q.type]) return q.e || "";
+  if (q.why) { const y = q.why(normText(given, q.lang || lang)); if (y) return y; }
   const g = normText(given, q.lang || lang), hit = q.w && Object.keys(q.w).find(k => normText(k, q.lang || lang) === g);
   return (hit && q.w[hit]) || q.e || "";
 }
@@ -2652,9 +2895,10 @@ function calcWire(act) {
 function show() {
   const grp = listenGroup(Z.i);
   if (grp) return showGroup(grp);
-  const { quiz, i } = Z, q = Z.qs[i], lang = quiz.lang;
+  const { quiz, i } = Z, q = Z.qs[i], lang = quiz.lang, sj = q.sj ? SUBJ[q.sj] : quiz.subject, vre = Z.vj && i >= Z.vj;
+  if (q.sj) root.dataset.m = q.sj;
   Z.chosen = null; Z.checked = false;
-  count.textContent = Z.retry ? "Reste " + (Z.qs.length - i) : (i + 1) + " / " + Z.qs.length; fitTitle();
+  count.textContent = Z.retry || vre ? "Reste " + (Z.qs.length - i) : (i + 1) + " / " + (Z.vj || Z.qs.length); fitTitle();
   let body;
   if (EXO[q.type]) {
     body = exoHtml(q);
@@ -2670,7 +2914,7 @@ function show() {
   if (pose) body = `<input type="hidden" id="ans">`;
   app.innerHTML = `<div class="flag" aria-hidden="true"><div style="width:${(Z.retry ? Z.fixed / Z.total : i / Z.qs.length) * 100}%"></div></div>
     <section class="card">
-    <div class="qtop"><span class="chip">${Z.retry ? "2e chance · " : ""}${esc(q.t)}</span>${aideCards(quiz.subject, q).length ? `<button class="qhelp" id="qhelp">Voir la fiche</button>` : ""}</div>
+    <div class="qtop"><span class="chip">${Z.retry || vre ? "2e chance · " : ""}${esc(q.t)}</span>${aideCards(sj, q).length ? `<button class="qhelp" id="qhelp">Voir la fiche</button>` : ""}</div>
     ${q.audio ? canSpeak() ? `<div class="audio"><button class="sec" id="play">▶ Vitesse normale</button><button class="sec" id="slow">▶ Plus lentement</button></div>
       <p class="hint" id="nosound" hidden>Tu n'entends rien ? Enlève le mode silencieux (le petit bouton sur le côté du téléphone : la cloche barrée en haut de l'écran disparaît), monte le son, puis appuie encore sur ▶.</p>
       <p class="hint" id="nogerman" hidden>Ce navigateur n'a pas de voix allemande : le texte serait lu avec un mauvais accent. Sur ordinateur, ouvre le portail avec Microsoft Edge ou Google Chrome, ou bien fais l'écoute sur ton téléphone.</p>`
@@ -2684,11 +2928,11 @@ function show() {
     ${calcOn(q) ? calcHtml(q) : ""}
     <div id="fb"></div>
     <button class="main" id="act" disabled>Vérifier</button>
-    ${Z.retry || q.audio ? "" : `<button class="unseen" id="unq">Pas à réviser</button>`}</section>`;
+    ${Z.retry || q.audio || Z.vj ? "" : `<button class="unseen" id="unq">Pas à réviser</button>`}</section>`;
   const act = document.getElementById("act");
   calcWire(act);
   const hb = document.getElementById("qhelp");
-  if (hb) hb.onclick = () => { hush(); openAide(quiz.subject, q, hb); };
+  if (hb) hb.onclick = () => { hush(); openAide(sj, q, hb); };
   const unq = document.getElementById("unq");
   if (unq) unq.onclick = () => {
     if (Z.checked || !confirm("Pas à réviser (pas vu en cours, ou plus au programme) ? La question est retirée de ce quiz et ne compte pas dans ta note.")) return;
@@ -2748,7 +2992,8 @@ function check() {
     app.querySelectorAll(".keys button").forEach(b => b.disabled = true);
   }
   const trap = !Z.retry && q.p && activePieges().find(p => p.id === q.p);
-  if (Z.retry) { if (ok) Z.fixed++; else Z.qs.push(variant(q.base, !q.usedAlt)); }  // missed again: comes back at the end
+  if (Z.vj) verbAnswer(q, ok, given, right);
+  else if (Z.retry) { if (ok) Z.fixed++; else Z.qs.push(variant(q.base, !q.usedAlt)); }  // missed again: comes back at the end
   else Z.answers.push({ ok, given, right, t: q.t, p: q.p, src: q, q: (q.html ? q.q.replace(/<[^>]+>/g, "") : q.q || EXO_HINT[q.type] || "") + (q.type === "faute" ? " « " + q.s + " »" : "") });
   const why = ok ? "" : whyWrong(q, given, quiz.lang);
   const pg = trap ? `<span class="pg">${ok ? "Piège déjoué ✓" : `C'est un de tes pièges : ${esc(trap.titre)}`}</span>` : "";
@@ -2757,7 +3002,7 @@ function check() {
     : `<div class="fb ko"><strong>Réponse : ${esc(right)}</strong>${why ? `<span class="why">${esc(why)}</span><span class="rule">À retenir : ${esc(q.r)}</span>` : esc(q.r)}${pg}</div>`;
   if (q.audio && canSpeak()) document.getElementById("fb").insertAdjacentHTML("beforeend", `<p class="heard"><b>Ce que tu as entendu :</b> ${esc(q.audio)}</p>`);
   const act = document.getElementById("act");
-  act.textContent = i < Z.qs.length - 1 ? "Suivant" : Z.retry ? "Terminer" : "Voir ton résultat";
+  act.textContent = i < Z.qs.length - 1 ? "Suivant" : Z.retry || Z.vj ? "Terminer" : "Voir ton résultat";
   act.focus();
 }
 // Listening like the real test: all the questions of one text on one screen, read first, then 2 listens
@@ -2858,7 +3103,7 @@ function checkGroup(g) {
   act.textContent = Z.i < Z.qs.length - 1 ? "Texte suivant" : "Voir ton résultat";
   act.disabled = false;
 }
-function next() { hush(); Z.i++; Z.i < Z.qs.length ? show() : Z.retry ? retryDone() : result(); }
+function next() { hush(); Z.i++; Z.i < Z.qs.length ? show() : Z.vj ? verbesDone() : Z.retry ? retryDone() : result(); }
 function retryDone() {
   const { total, quiz } = Z, f = fixOf(quiz.subject);
   if (f) {  // done: her next quiz opens, and the server notes it (an older server refuses it: dropped, nothing lost)
