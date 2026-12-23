@@ -395,6 +395,18 @@ button.main:disabled { opacity: .5; cursor: default; }
 .fchoose { display: block; margin: 0 auto 10px; background: none; border: 2px solid var(--line); border-radius: 999px; color: var(--fg); font: inherit; font-size: 14px; font-weight: 700; padding: 7px 14px; cursor: pointer; }
 .fhidden { text-align: center; color: var(--muted); font-size: 13px; margin: 0 0 8px; }
 #unseen .grow small { display: block; color: var(--muted); }
+.qtop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.qtop .chip { align-self: center; }
+.qhelp { font: inherit; font-size: 14px; font-weight: 700; flex: none; background: transparent; color: var(--accent); border: 2px solid var(--accent); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+/* The fiche over the question: nothing of the quiz is redrawn, her answer stays as she left it. */
+#aide { position: fixed; inset: 0; z-index: 16; background: var(--bg); display: flex; flex-direction: column; gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
+#aide > * { width: 100%; max-width: 528px; margin-inline: auto; box-sizing: border-box; }
+#aide .aq { margin-block: 0; max-height: 4.4em; overflow-y: auto; font-size: 15px; color: var(--muted); flex: none; }
+#aide .fcards { flex: 1; min-height: 0; margin-inline: auto; padding-inline: 0; overscroll-behavior: contain; }
+#aide .fcard { max-height: 100%; overscroll-behavior: contain; }
+#aide .pager { margin-block: 0; flex: none; }
+#aide .main { flex: none; }
 .unseen { display: block; margin: 10px auto 0; background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; padding: 6px 8px; cursor: pointer; }
 .mini { font: inherit; font-weight: 700; font-size: 14px; border: 0; border-radius: 999px; padding: 6px 12px; background: var(--accent); color: var(--bg); cursor: pointer; flex: none; }
 .edt { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -476,7 +488,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "22/12 18h15";
+const BUILD = "23/12 14h21";
 const luxDay = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 const TODAY = luxDay();
 
@@ -1113,6 +1125,52 @@ function themeCard(s, theme) {
     if (j >= 0) return { f, k: j, all: true };
   }
   return null;
+}
+// 23/12 (the parent: « elle bloque sur certaines questions et elle répond au hasard, je préférerais un bouton d'accès vers
+// la fiche correspondante à la question »): the cards of the question's notion, the one closest to the question first
+// (words in common, the rare ones weighing more). No card names that notion: the closest cards of the subject, if any is
+// close enough. Cards she marked « Pas à réviser » never come.
+const AIDE_STOP = new Set("dans avec pour quel quelle quels quelles cette sont entre plus moins comme leur leurs elle elles nous vous mais donc aussi tout tous toute fait faire etre avoir phrase complete mot mots reponse bonne question exemple der die das den dem des ein eine einen einem einer und oder ist sind war mit von zum zur fur auf aus bei nach wie was wer welche welcher welches welchem welchen nicht auch werden wird haben hat sich".split(" "));
+const aideText = v => typeof v === "string" ? v.replace(/<[^>]+>/g, " ") : typeof v === "number" ? String(v) : v && typeof v === "object" ? Object.values(v).map(aideText).join(" ") : "";
+const aideWords = v => new Set((aideText(v).toLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/[a-z0-9]{3,}/g) || [])
+  .filter(w => !AIDE_STOP.has(w)).map(w => w.slice(0, 6)));
+const aideMemo = new WeakMap();
+function aideCards(s, q) {
+  const all = s.fiches.flatMap(x => FICHE[x.id].cards.map(c => ({ c, f: FICHE[x.id] }))).filter(x => !isUnseen(cardUid(x.f, x.c)));
+  const df = {};
+  all.forEach(x => {
+    if (!aideMemo.has(x.c)) aideMemo.set(x.c, aideWords([x.c.title, x.c.items || []]));
+    x.w = aideMemo.get(x.c); x.w.forEach(w => { df[w] = (df[w] || 0) + 1; });
+  });
+  const qw = aideWords([q.q, q.s, q.o, q.p && typeof q.p === "object" ? q.p : "", q.c, typeof q.a === "string" || Array.isArray(q.a) ? q.a : "", q.r, q.h]);
+  all.forEach(x => { x.v = 0; qw.forEach(w => { if (x.w.has(w)) x.v += Math.log(1 + all.length / df[w]); }); x.v /= Math.sqrt(x.w.size + 20); });
+  const near = (a, b) => b.v - a.v, own = all.filter(x => q.t && [].concat(x.c.t || []).includes(q.t)).sort(near);
+  return own.length ? own : q.audio ? [] : all.filter(x => x.v >= 2).sort(near).slice(0, 3);
+}
+function openAide(s, q, from) {
+  const cards = aideCards(s, q);
+  if (!cards.length || document.getElementById("aide")) return;
+  if (document.activeElement) document.activeElement.blur();  // the keyboard goes away
+  const d = document.createElement("div"); d.id = "aide";
+  d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-label", "Fiche : " + q.t);
+  const pos = k => cards.length > 1 ? `${k ? "" : "Pas la bonne ? Glisse vers la suivante · "}${k + 1} / ${cards.length}` : "";
+  d.innerHTML = `<p class="aq">${esc(aideText(q.q || q.s || "").replace(/\s+/g, " ").trim())}</p>
+    <div class="fcards">${cards.map((x, k) => cardHtml(x.c, k + 1, cards.length, x.f)).join("")}</div>
+    ${cards.length > 1 ? `<p class="pager">${pos(0)}</p>` : ""}
+    <button class="main" id="aideok">Revenir à la question</button>`;
+  root.appendChild(d);
+  document.body.style.overflow = "hidden";
+  const car = d.querySelector(".fcards"), read = k => { const x = cards[k]; if (x && x.c.t) markRead(s.key, [].concat(x.c.t)); };
+  read(0);
+  car.addEventListener("scroll", () => {
+    const k = Math.round(car.scrollLeft / (car.firstElementChild.getBoundingClientRect().width + 12));
+    if (cards.length > 1) d.querySelector(".pager").textContent = pos(k);
+    read(k);
+  }, { passive: true });
+  d.addEventListener("touchstart", e => e.stopPropagation(), { passive: true });  // not the page's « pull to refresh » nor « swipe back »
+  const close = () => { d.remove(); document.body.style.overflow = ""; if (from) from.focus({ preventScroll: true }); };
+  d.onkeydown = e => { if (e.key === "Escape") close(); };
+  const b = document.getElementById("aideok"); b.onclick = close; b.focus({ preventScroll: true });
 }
 const themeGo = (s, theme) => esc(themeCard(s, theme) ? `nt-${s.key}~${encodeURIComponent(theme)}` : `m-${s.key}`);
 // « Révisions avant contrôle » quizzes only while that subject still has a test ahead (not passed, not over).
@@ -2597,7 +2655,7 @@ function show() {
   if (pose) body = `<input type="hidden" id="ans">`;
   app.innerHTML = `<div class="flag" aria-hidden="true"><div style="width:${(Z.retry ? Z.fixed / Z.total : i / Z.qs.length) * 100}%"></div></div>
     <section class="card">
-    <span class="chip">${Z.retry ? "2e chance · " : ""}${esc(q.t)}</span>
+    <div class="qtop"><span class="chip">${Z.retry ? "2e chance · " : ""}${esc(q.t)}</span>${aideCards(quiz.subject, q).length ? `<button class="qhelp" id="qhelp">Voir la fiche</button>` : ""}</div>
     ${q.audio ? canSpeak() ? `<div class="audio"><button class="sec" id="play">▶ Vitesse normale</button><button class="sec" id="slow">▶ Plus lentement</button></div>
       <p class="hint" id="nosound" hidden>Tu n'entends rien ? Enlève le mode silencieux (le petit bouton sur le côté du téléphone : la cloche barrée en haut de l'écran disparaît), monte le son, puis appuie encore sur ▶.</p>
       <p class="hint" id="nogerman" hidden>Ce navigateur n'a pas de voix allemande : le texte serait lu avec un mauvais accent. Sur ordinateur, ouvre le portail avec Microsoft Edge ou Google Chrome, ou bien fais l'écoute sur ton téléphone.</p>`
@@ -2614,6 +2672,8 @@ function show() {
     ${Z.retry || q.audio ? "" : `<button class="unseen" id="unq">Pas à réviser</button>`}</section>`;
   const act = document.getElementById("act");
   calcWire(act);
+  const hb = document.getElementById("qhelp");
+  if (hb) hb.onclick = () => { hush(); openAide(quiz.subject, q, hb); };
   const unq = document.getElementById("unq");
   if (unq) unq.onclick = () => {
     if (Z.checked || !confirm("Pas à réviser (pas vu en cours, ou plus au programme) ? La question est retirée de ce quiz et ne compte pas dans ta note.")) return;
