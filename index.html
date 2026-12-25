@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tes révisions</title>
-<meta name="theme-color" content="#161514">
+<meta name="theme-color" content="#0d1020">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -18,7 +18,7 @@
 <style>
 /* Layout: phone-first single column; home = today's reviews + scan + subjects; subject = fiches + quizzes; quiz = one question per screen */
 :root {
-  --bg: #f6f5f2; --card: #ffffff; --fg: #1d1b1a; --muted: #6b6560; --line: #e2ddd6; --chip: #efe9e2;
+  --bg: #eef0fb; --card: #ffffff; --fg: #1a1d33; --muted: #5d6388; --line: #d6daf0; --chip: #e6e8f7;
   --gold: #e0a400; --ok: #1f7a4a; --ok-bg: #e6f3eb; --bad: #b3122e; --bad-bg: #fbe8eb;
   --de: #b3122e; --fr: #1f4fb3; --ma: #6a3fb5; --sc: #0f7a6c; --ar: #be185d; --ia: #c2410c; --ge: #8a5a14; --gg: #3f7d1f; --mu: #0369a1; --vs: #7e2f8e;
   --fn-s: #1d5fd6; --fn-cod: #d0192f; --fn-coi: #12823e;
@@ -28,7 +28,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #161514; --card: #211f1d; --fg: #f1ede8; --muted: #a8a19a; --line: #38342f; --chip: #2c2926;
+    --bg: #0d1020; --card: #171b30; --fg: #f3f4ff; --muted: #a3a9c9; --line: #2f3658; --chip: #232949;
     --gold: #f2c14e; --ok: #5fd08f; --ok-bg: #173323; --bad: #ff6b7d; --bad-bg: #3a1b20;
     --de: #ff5a6e; --fr: #7aa2ff; --ma: #b99bff; --sc: #4fd1bf; --ar: #f472b6; --ia: #ff8a4c; --ge: #e0b26b; --gg: #8fd16a; --mu: #6cc4f5; --vs: #d68ae6;
     --fn-s: #6cb4ff; --fn-cod: #ff6b6b; --fn-coi: #4fdc8a;
@@ -186,7 +186,7 @@ body.hasnav .wrap { flex: 1 0 auto; width: 100%; box-sizing: border-box; padding
 /* fiches: swipeable cards rendered from data */
 .fcards { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 12px; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
 .fcards::-webkit-scrollbar { display: none; }
-.fcard { flex: 0 0 100%; scroll-snap-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; max-height: calc(100dvh - 150px); overflow-y: auto; }
+.fcard { flex: 0 0 100%; scroll-snap-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; max-height: calc(100dvh - 186px - env(safe-area-inset-top, 0px)); overflow-y: auto; }
 .fcard > .fhead { background: var(--accent); color: var(--bg); padding: 12px 14px; font-family: var(--display); font-weight: 800; font-size: 20px; display: flex; justify-content: space-between; gap: 10px; }
 .fcard > .fhead span { font-family: var(--body); font-weight: 400; font-size: 14px; opacity: .85; align-self: center; }
 .fbody { padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 8px; }
@@ -472,6 +472,63 @@ button.main:disabled { opacity: .5; cursor: default; }
 .progress > div { height: 100%; width: 0; background: #1f9d55; transition: width .3s; }
 button:focus-visible, a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .flag > div, .progress > div { transition: none; } }
+/* 25/12 (the parent and she chose model « A »): night blue, glass cards, a glow in the subject's colour, one icon per
+   subject. Same words, same buttons, same places as before. Text on a fill keeps a contrast of 4.5 (test_contraste.js). */
+:root { --brand: linear-gradient(100deg, #6d4aff, #1d74c4); --edge: color-mix(in srgb, var(--fg) 13%, transparent); }
+#root::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(420px 320px at 100% 0, color-mix(in srgb, #7c5cff 32%, transparent), transparent 70%), radial-gradient(420px 380px at 0 62%, color-mix(in srgb, #19b7c9 18%, transparent), transparent 70%); }
+#root[data-m]::before { background: radial-gradient(420px 300px at 50% 0, color-mix(in srgb, var(--accent) 32%, transparent), transparent 75%); }
+body::before { background: color-mix(in srgb, var(--bg) 60%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.card, .row, .strip, .stat, .fcard { background: linear-gradient(160deg, color-mix(in srgb, var(--card) 94%, #fff), color-mix(in srgb, var(--card) 90%, transparent)); border: 1px solid var(--edge);
+  box-shadow: 0 8px 22px rgba(10, 12, 40, .16), inset 0 1px 0 color-mix(in srgb, #fff 9%, transparent); }
+.card, .fcard { border-radius: 22px; }
+.card { padding: 16px; }
+.row, .strip, .stat { border-radius: 18px; }
+.row { padding: 12px 16px; }
+.strip { border-left: 4px solid var(--accent); }
+.tile { border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent); border-radius: 22px; padding: 14px; gap: 3px;
+  background: radial-gradient(130px 100px at 0 0, color-mix(in srgb, var(--accent) 34%, transparent), transparent), var(--card); }
+.tile.on { background: var(--accent); }
+.tile .ic { margin-bottom: 6px; color: var(--accent); }
+.tile.on .ic { color: var(--bg); background: color-mix(in srgb, var(--bg) 20%, transparent); box-shadow: none; }
+/* Choosing a subject inside a card (scan, new test): one short line per tile, so the whole choice fits the screen. */
+.card .tile { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; gap: 2px 7px; padding: 13px 9px; border-radius: 16px; }
+.card .tile .ic { width: 20px; height: 20px; margin: 0; background: none; box-shadow: none; }
+.card .tile b { font-size: 14.5px; letter-spacing: -.01em; white-space: nowrap; }
+.card .tile > span:not(.ic) { grid-column: 1 / -1; }
+.fcard { box-shadow: none; }
+.fchoose { border-color: color-mix(in srgb, var(--fg) 22%, transparent); }
+.ic { position: relative; display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 12px; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent); box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 28%, transparent); }
+.ic svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* Programme des vacances: the icon carries the green tick of a subject done; no struck-out names any more. */
+#vacances .nl li { gap: 12px; padding: 5px 0; }
+#vacances .nl li.n-ok { padding: 5px 0; }
+#vacances .nl .ic .st { display: none; }
+#vacances .nl li.n-ok .ic .st { display: block; position: absolute; right: -6px; bottom: -6px; width: 19px; height: 19px; border-radius: 50%; background: var(--ok); color: var(--bg); font-size: 12px; font-weight: 800; line-height: 19px; }
+#vacances .nl li.n-ok .grow .nm { text-decoration: none; }
+#vacances .nl li .fl { border-width: 1.5px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+#vacances .nl li span.fl { background: none; }
+.dot { box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 70%, transparent); }
+.dot.low { box-shadow: 0 0 10px color-mix(in srgb, var(--bad) 70%, transparent); }
+.dayprog, .flag, .progress { height: 9px; border-radius: 9px; background: var(--chip); }
+.dayprog > div, .flag > div, .progress > div { border-radius: 9px; background: linear-gradient(90deg, #7c5cff, #35d0c0); }
+.main, .go { background: #6d4aff var(--brand); color: #fff; }
+.main { border-radius: 18px; box-shadow: 0 8px 20px rgba(109, 74, 255, .3); }
+.main:disabled, #act:disabled { box-shadow: none; }
+.sec { border-radius: 18px; background: color-mix(in srgb, var(--fg) 4%, transparent); }
+.opt, .xc, .xpb, .xcb { border-radius: 14px; border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, var(--card)); }
+.xc.right, .xpb.right, .xcb.right, .opt.right { border-color: var(--ok); background: var(--ok-bg); }
+.xc.wrong, .xpb.wrong, .xcb.wrong, .opt.wrong { border-color: var(--bad); background: var(--bad-bg); }
+.xseq .xc, .opt[aria-pressed="true"]:not(.right):not(.wrong), .xpb[aria-pressed="true"]:not(.right):not(.wrong), .xcb[aria-pressed="true"]:not(.right):not(.wrong) { border-color: var(--fg); background: color-mix(in srgb, var(--accent) 22%, var(--card)); }
+.xseq .xc.right { border-color: var(--ok); background: var(--ok-bg); }
+.xseq .xc.wrong { border-color: var(--bad); background: var(--bad-bg); }
+.xcb.should { border-color: var(--ok); }
+/* The bar floats as a pill; the page fades out behind it, so no text shows below it. */
+#nav { background: linear-gradient(transparent, var(--bg) 42%); border: 0; padding: 14px 18px calc(16px + env(safe-area-inset-bottom, 0px)); }
+#nav::before { content: ""; position: absolute; z-index: -1; inset: 7px 12px calc(9px + env(safe-area-inset-bottom, 0px)); border-radius: 24px; background: var(--card); border: 1px solid var(--edge); box-shadow: 0 8px 24px rgba(10, 12, 40, .28); }
+#nav button { border-radius: 18px; padding: 6px 0; }
+#nav button[aria-current="page"] { color: #fff; background: #6d4aff var(--brand); }
 </style>
 </head>
 <body>
@@ -491,7 +548,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "25/12 13h27";
+const BUILD = "25/12 15h21";
 const luxDay = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 const TODAY = luxDay();
 
@@ -600,6 +657,20 @@ const home2On = () => store.get("home2") !== "0";
 const NAV = [["", "Aujourd'hui", "M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z"], ["matieres", "Matières", "M4 4h7v16H4zM13 4h7v16h-7z"],
   ["scan", "Scanner", "M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"], ["agenda", "Agenda", "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"],
   ["progres", "Progrès", "M4 20V10M10 20V4M16 20v-8M22 20H2"]];
+// One icon per subject (25/12); a subject without one gets the open book.
+const ICO = {
+  allemand: "M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5",
+  francais: "M4 20c1-7 5-13 16-16-1 9-6 13-12 13M4 20l8-9",
+  mathematiques: "M5 7h6M8 4v6M14 7h5M5 17h6M14 15h5M14 19h5",
+  sciences: "M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9",
+  arts: "M12 3a9 9 0 1 0 0 18c2 0 2-2 1-3s0-3 2-3h3a3 3 0 0 0 3-3c0-5-4-9-9-9zM8 9v.1M12 7v.1M16 9v.1M7 13v.1",
+  ia: "M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4",
+  geschichte: "M3 9l9-6 9 6zM5 9v9M10 9v9M14 9v9M19 9v9M3 21h18",
+  geografie: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
+  musique: "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
+  viesociete: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c0-4 3-6 7-6s7 2 7 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14c3 .6 4 3 4 6",
+  agenda: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5" };
+const subjIcon = (k, mark = "") => `<span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k] || "M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2zM12 6v14"}"/></svg>${mark}</span>`;
 function navBar(t) {
   let nav = document.getElementById("nav");
   if (!home2On()) { if (nav) nav.remove(); document.body.classList.remove("hasnav"); return; }
@@ -612,8 +683,8 @@ function navBar(t) {
 function matieresView() {
   setFrame("Tes matières", null, false);
   app.innerHTML = `<div class="tiles">${DATA.subjects.map(s => !s.fiches.length && !s.quizzes.length && s.scan !== false
-    ? `<button class="tile empty-tile" data-m="${s.key}" data-go="scan-${s.key}"><b>${esc(s.name)}</b><span>Scanne ton premier cours ›</span></button>`
-    : `<button class="tile" data-m="${s.key}" data-go="m-${s.key}"><b>${esc(s.name)}</b><span>${((n) => `${n} fiche${n > 1 ? "s" : ""}`)(s.fiches.filter(f => liveCards(f, s).length).length)} · ${s.quizzes.length} quiz</span></button>`).join("")}</div>`;
+    ? `<button class="tile empty-tile" data-m="${s.key}" data-go="scan-${s.key}">${subjIcon(s.key)}<b>${esc(s.name)}</b><span>Scanne ton premier cours ›</span></button>`
+    : `<button class="tile" data-m="${s.key}" data-go="m-${s.key}">${subjIcon(s.key)}<b>${esc(s.name)}</b><span>${((n) => `${n} fiche${n > 1 ? "s" : ""}`)(s.fiches.filter(f => liveCards(f, s).length).length)} · ${s.quizzes.length} quiz</span></button>`).join("")}</div>`;
   wire();
 }
 // Vacances de Noël (16/12, the parent: « mauvais bilan et c'est les vacances, réorganise le cycle de quiz pour qu'elle
@@ -746,14 +817,14 @@ function vacCard() {
   const days = Object.keys(VAC.day).sort(), today = VAC.day[TODAY], next = days.find(d => d > TODAY);
   const total = days.reduce((n, d) => n + VAC.day[d].length, 0), done = days.reduce((n, d) => n + VAC.day[d].filter(k => vacDid(d, k)).length, 0);
   const row = k => { const s = SUBJ[k]; if (!s) return ""; const q = nextQuiz(s), ok = vacDid(TODAY, k), fx = fixOf(s);
-    if (fx) return `<li class="lnk n-todo" data-m="${k}" role="button" tabindex="0" data-go="fix-${k}"><span class="st">○</span><span class="grow"><span class="nm">${esc(s.name)}</span><small>pas encore validé : corrige ${fixN(fx)}</small></span>${s.fiches.length ? `<button class="mini fl" data-go="vf-${k}">Fiches</button>` : `<span class="fl"></span>`}</li>`;
+    if (fx) return `<li class="lnk n-todo" data-m="${k}" role="button" tabindex="0" data-go="fix-${k}">${subjIcon(k, `<span class="st">○</span>`)}<span class="grow"><span class="nm">${esc(s.name)}</span><small>pas encore validé : corrige ${fixN(fx)}</small></span>${s.fiches.length ? `<button class="mini fl" data-go="vf-${k}">Fiches</button>` : `<span class="fl"></span>`}</li>`;
     const rt = retestOf(s);
-    if (rt) return `<li class="lnk n-todo" data-m="${k}" role="button" tabindex="0" data-go="${q ? "q-" + q.id : "m-" + k}"><span class="st">○</span><span class="grow"><span class="nm">${esc(s.name)}</span><small class="retest">raté (${rt.ok}/${rt.n}) : ${q ? "nouveau test aujourd'hui, quiz n°" + esc(q.num) : "ton nouveau test arrive dans quelques minutes"}</small></span>${s.fiches.length ? `<button class="mini fl" data-go="vf-${k}">Fiches</button>` : `<span class="fl"></span>`}</li>`;
+    if (rt) return `<li class="lnk n-todo" data-m="${k}" role="button" tabindex="0" data-go="${q ? "q-" + q.id : "m-" + k}">${subjIcon(k, `<span class="st">○</span>`)}<span class="grow"><span class="nm">${esc(s.name)}</span><small class="retest">raté (${rt.ok}/${rt.n}) : ${q ? "nouveau test aujourd'hui, quiz n°" + esc(q.num) : "ton nouveau test arrive dans quelques minutes"}</small></span>${s.fiches.length ? `<button class="mini fl" data-go="vf-${k}">Fiches</button>` : `<span class="fl"></span>`}</li>`;
     // 20/12 (the parent: « elle a fait la correction, 5/5, et l'application dit que ce n'est toujours pas fait »): the
     // corrections of an earlier quiz don't make today's quiz; her row says both, so that her correction shows.
     const fxd = !ok && new Date(+(store.get("fixedAt-" + k) || 0)).toLocaleDateString("sv-SE", { timeZone: "Europe/Luxembourg" }) === TODAY;
     const todo = q ? (q.title === "Bilan" ? "bilan · quiz n°" + esc(q.num) : "quiz n°" + esc(q.num)) : "quiz en préparation";
-    return `<li class="lnk n-${ok ? "ok" : "todo"}" data-m="${k}" role="button" tabindex="0" data-go="${q ? "q-" + q.id : "m-" + k}"><span class="st">${ok ? "✓" : "○"}</span><span class="grow"><span class="nm">${esc(s.name)}</span><small>${ok ? (q ? "fait · tes erreurs : quiz n°" + esc(q.num) : "fait") : fxd ? "corrections faites ✓ · " + (q ? "reste le " + todo : "ton quiz du jour est en préparation") : todo}</small></span>${s.fiches.length ? `<button class="mini fl" data-go="vf-${k}">Fiches</button>` : `<span class="fl"></span>`}</li>`; };
+    return `<li class="lnk n-${ok ? "ok" : "todo"}" data-m="${k}" role="button" tabindex="0" data-go="${q ? "q-" + q.id : "m-" + k}">${subjIcon(k, `<span class="st">${ok ? "✓" : "○"}</span>`)}<span class="grow"><span class="nm">${esc(s.name)}</span><small>${ok ? (q ? "fait · tes erreurs : quiz n°" + esc(q.num) : "fait") : fxd ? "corrections faites ✓ · " + (q ? "reste le " + todo : "ton quiz du jour est en préparation") : todo}</small></span>${s.fiches.length ? `<button class="mini fl" data-go="vf-${k}">Fiches</button>` : `<span class="fl"></span>`}</li>`; };
   return `<section class="card" id="vacances"><div class="dayhead"><h2>Programme des vacances</h2><span class="small" id="vacn">${done}/${total} quiz faits</span></div>
     <div class="dayprog" aria-hidden="true"><div style="width:${Math.round(done / total * 100)}%"></div></div>
     ${today ? `<p class="small">${TODAY >= VAC.bilan ? "Bilan de tes vacances" : `Jour ${days.indexOf(TODAY) + 1} sur ${days.length}`} : relis d'abord tes fiches, puis fais tes ${today.length} quiz.</p><ul class="due today nl">${today.map(row).join("")}</ul>`
@@ -925,8 +996,8 @@ function home() {
       ${rest.length > 2 && !allQuiz ? `<button class="more" id="more">${rest.length > 3 ? `Voir les ${rest.length - 2} autres quiz` : "Voir l'autre quiz"}</button>` : ""}</section>` : ""}
     <button class="main" data-go="scan">Scanner un document</button>
     <section class="list"><h2>Tes matières</h2><div class="tiles">${DATA.subjects.map(s => `
-      ${!s.fiches.length && !s.quizzes.length && s.scan !== false ? `<button class="tile empty-tile" data-m="${s.key}" data-go="scan-${s.key}"><b>${esc(s.name)}</b><span>Scanne ton premier cours ›</span></button>`
-      : `<button class="tile" data-m="${s.key}" data-go="m-${s.key}"><b>${esc(s.name)}</b>
+      ${!s.fiches.length && !s.quizzes.length && s.scan !== false ? `<button class="tile empty-tile" data-m="${s.key}" data-go="scan-${s.key}">${subjIcon(s.key)}<b>${esc(s.name)}</b><span>Scanne ton premier cours ›</span></button>`
+      : `<button class="tile" data-m="${s.key}" data-go="m-${s.key}">${subjIcon(s.key)}<b>${esc(s.name)}</b>
       <span>${((n) => `${n} fiche${n > 1 ? "s" : ""}`)(s.fiches.filter(f => liveCards(f, s).length).length)} · ${s.quizzes.length} quiz</span></button>`}`).join("")}</div></section>
     ${redo.length ? `<section class="card"><h2>Scan à refaire</h2><ul class="due">${redo.map(redoLi).join("")}</ul></section>` : ""}
     <div class="tiles"><button class="sec" data-go="agenda">Ton agenda</button><button class="sec" data-go="progres">Tes progrès</button></div>
@@ -1852,7 +1923,7 @@ function addTestView() {
   const days = nextDays();
   const ok = NEWT.m && NEWT.date !== null;  // "" = she does not know the day yet
   app.innerHTML = `<section class="card"><h2>1. En quelle matière ?</h2>
-      <div class="tiles">${DATA.subjects.filter(s => !NO_TESTS.includes(s.key)).map(s => `<button class="tile${NEWT.m === s.key ? " on" : ""}" data-m="${s.key}" data-pick="${s.key}" aria-pressed="${NEWT.m === s.key}"><b>${esc(s.name)}</b></button>`).join("")}</div></section>
+      <div class="tiles">${DATA.subjects.filter(s => !NO_TESTS.includes(s.key)).map(s => `<button class="tile${NEWT.m === s.key ? " on" : ""}" data-m="${s.key}" data-pick="${s.key}" aria-pressed="${NEWT.m === s.key}">${subjIcon(s.key)}<b>${esc(s.name)}</b></button>`).join("")}</div></section>
     <section class="card"${NEWT.m ? ` data-m="${NEWT.m}"` : ""}><h2>2. Quel jour ?</h2>
       <div class="days">${days.map(d => `<button class="mini${NEWT.date === d ? "" : " alt"}" data-day="${d}">${dayLabel(d)}</button>`).join("")}
         <button class="mini${NEWT.date === "" ? "" : " alt"}" data-day="" id="nodate">Je ne sais pas encore</button></div>
@@ -2340,8 +2411,8 @@ const askBadge = st => st === "à refaire" ? "low" : st === "traité" ? "good" :
 function scanSubject() {
   setFrame("Scanner", null, true);
   app.innerHTML = `<section class="card"><h2>C'est pour quelle matière ?</h2>
-    <div class="tiles">${DATA.subjects.map(s => `<button class="tile" data-m="${s.key}" data-go="scan-${s.key}"><b>${esc(s.name)}</b></button>`).join("")}
-    <button class="tile" data-m="agenda" data-go="scan-agenda"><b>Ton agenda</b><span>carnet, devoirs, emploi du temps</span></button></div></section>`;
+    <div class="tiles">${DATA.subjects.map(s => `<button class="tile" data-m="${s.key}" data-go="scan-${s.key}">${subjIcon(s.key)}<b>${esc(s.name)}</b></button>`).join("")}
+    <button class="tile" data-m="agenda" data-go="scan-agenda">${subjIcon("agenda")}<b>Ton agenda</b><span>carnet, devoirs, emploi du temps</span></button></div></section>`;
   wire();
 }
 // What she can do in a subject. IA & vibe coding has no pages to scan and no school tests.
