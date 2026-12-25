@@ -478,7 +478,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--gold); outline-
 #root::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background: radial-gradient(420px 320px at 100% 0, color-mix(in srgb, #7c5cff 32%, transparent), transparent 70%), radial-gradient(420px 380px at 0 62%, color-mix(in srgb, #19b7c9 18%, transparent), transparent 70%); }
 #root[data-m]::before { background: radial-gradient(420px 300px at 50% 0, color-mix(in srgb, var(--accent) 32%, transparent), transparent 75%); }
-body::before { background: color-mix(in srgb, var(--bg) 60%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+body::before { height: calc(env(safe-area-inset-top, 0px) * 1.15); background: linear-gradient(var(--bg) 55%, transparent); }
 .card, .row, .strip, .stat, .fcard { background: linear-gradient(160deg, color-mix(in srgb, var(--card) 94%, #fff), color-mix(in srgb, var(--card) 90%, transparent)); border: 1px solid var(--edge);
   box-shadow: 0 8px 22px rgba(10, 12, 40, .16), inset 0 1px 0 color-mix(in srgb, #fff 9%, transparent); }
 .card, .fcard { border-radius: 22px; }
@@ -525,8 +525,8 @@ body::before { background: color-mix(in srgb, var(--bg) 60%, transparent); -webk
 .xseq .xc.wrong { border-color: var(--bad); background: var(--bad-bg); }
 .xcb.should { border-color: var(--ok); }
 /* The bar floats as a pill; the page fades out behind it, so no text shows below it. */
-#nav { background: linear-gradient(transparent, var(--bg) 42%); border: 0; padding: 14px 18px calc(16px + env(safe-area-inset-bottom, 0px)); }
-#nav::before { content: ""; position: absolute; z-index: -1; inset: 7px 12px calc(9px + env(safe-area-inset-bottom, 0px)); border-radius: 24px; background: var(--card); border: 1px solid var(--edge); box-shadow: 0 8px 24px rgba(10, 12, 40, .28); }
+#nav { background: linear-gradient(transparent, var(--bg) 42%); border: 0; --bas: max(8px, env(safe-area-inset-bottom, 0px) - 16px); padding: 14px 18px calc(7px + var(--bas)); }
+#nav::before { content: ""; position: absolute; z-index: -1; inset: 7px 12px var(--bas); border-radius: 24px; background: var(--card); border: 1px solid var(--edge); box-shadow: 0 8px 24px rgba(10, 12, 40, .28); }
 #nav button { border-radius: 18px; padding: 6px 0; }
 #nav button[aria-current="page"] { color: #fff; background: #6d4aff var(--brand); }
 </style>
@@ -548,7 +548,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "25/12 15h21";
+const BUILD = "25/12 17h43";
 const luxDay = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 const TODAY = luxDay();
 
