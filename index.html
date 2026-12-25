@@ -491,7 +491,7 @@ const KEY = (() => {
   catch (e) { return m ? m[1] : ""; }
 })();
 let DATA, SUBJ, QUIZ, FICHE;
-const BUILD = "25/12 10h57";
+const BUILD = "25/12 11h02";
 const luxDay = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Luxembourg' });
 const TODAY = luxDay();
 
@@ -1637,7 +1637,7 @@ const edtAsks = () => Object.entries((DATA.agenda && DATA.agenda.edt) || {}).fla
 const edtSlot = id => { const [, d, h] = id.split("|"); return (((DATA.agenda && DATA.agenda.edt) || {})[d] || []).find(c => c.h === h); };
 function askCard() {
   const asks = agAll().filter(it => it.ask).concat(edtAsks());
-  return asks.length ? `<section class="card" data-m="agenda"><h2>${asks.length > 1 ? "J'ai des questions" : "J'ai une question"} sur ton ${asks.every(it => it.id.startsWith("edt|")) ? "emploi du temps" : asks.some(it => it.id.startsWith("edt|")) ? "agenda" : "carnet"}</h2>
+  return asks.length ? `<section class="card" data-m="agenda"><h2>${asks.length > 1 ? "J'ai des questions" : "J'ai une question"} sur ton ${asks.every(it => it.ask.sur) ? esc(asks[0].ask.sur) : asks.every(it => it.id.startsWith("edt|")) ? "emploi du temps" : asks.some(it => it.id.startsWith("edt|")) ? "agenda" : "carnet"}</h2>
     ${asks.map(it => `<div class="ask">${it.ask.quote ? `<q>${esc(it.ask.quote)}</q>` : ""}<b>${esc(it.ask.q)}</b>
       <div class="opts">${it.ask.options.map((o, k) => `<button class="mini${o.set && Object.keys(o.set).length ? "" : " alt"}" data-m="${SUBJ[o.set && (o.set.matiere || o.set.m)] ? o.set.matiere || o.set.m : "agenda"}" data-ans="${k}" data-id="${esc(it.id)}">${esc(o.label)}</button>`).join("")}</div></div>`).join("")}</section>` : "";
 }
